@@ -32,11 +32,19 @@ describe('environment', () => {
     REDIS_URL: 'redis://localhost:6379',
     JWT_SECRET: 'x'.repeat(32),
     MASTER_KEY: Buffer.alloc(32).toString('base64'),
+    S3_ENDPOINT: 'http://localhost:8333',
+    S3_BUCKET: 'visitorpro',
+    S3_ACCESS_KEY: 'key',
+    S3_SECRET_KEY: 'secret',
   };
   it('accepts a complete environment', () => expect(loadEnv(ok).PORT).toBe(3000));
   it('refuses a short secret or a wrong-sized master key', () => {
     expect(() => loadEnv({ ...ok, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET/);
     expect(() => loadEnv({ ...ok, MASTER_KEY: Buffer.alloc(16).toString('base64') })).toThrow(/MASTER_KEY/);
+  });
+  it('refuses an unknown time zone and missing storage settings', () => {
+    expect(() => loadEnv({ ...ok, APP_TIMEZONE: 'Mars/Olympus' })).toThrow(/APP_TIMEZONE/);
+    expect(() => loadEnv({ ...ok, S3_BUCKET: undefined })).toThrow(/S3_BUCKET/);
   });
   it('refuses unsafe settings in production', () => {
     expect(() => loadEnv({ ...ok, NODE_ENV: 'production', MAIL_TRANSPORT: 'console' })).toThrow(/MAIL_TRANSPORT/);

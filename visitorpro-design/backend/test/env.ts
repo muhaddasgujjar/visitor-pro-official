@@ -1,4 +1,4 @@
-/** Test environment: a separate database (visitorpro_test) and Redis database 15. CI sets the same. */
+/** Test environment: a separate database (visitorpro_test), Redis database 15 and bucket. CI sets the same. */
 const defaults: Record<string, string> = {
   NODE_ENV: 'test',
   DATABASE_ADMIN_URL: 'postgres://postgres:postgres@localhost:5432/postgres',
@@ -10,5 +10,10 @@ const defaults: Record<string, string> = {
   MAIL_TRANSPORT: 'memory',
   LOG_LEVEL: 'silent',
   RATE_LIMITS: 'off',
+  // SeaweedFS from docker compose (CI starts the same); tests use their own bucket.
+  S3_ENDPOINT: 'http://localhost:8333',
+  S3_BUCKET: 'visitorpro-test',
+  S3_ACCESS_KEY: 'visitorpro',
+  S3_SECRET_KEY: 'visitorpro-dev-secret',
 };
 for (const [k, v] of Object.entries(defaults)) process.env[k] ??= v;

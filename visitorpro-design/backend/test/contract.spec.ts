@@ -1,5 +1,5 @@
 /**
- * Contract test: every B1 route in docs/openapi.yaml is served and answers as the contract says
+ * Contract test: every implemented route in docs/openapi.yaml is served and answers as the contract says
  * (every call goes through assertContract), and the server serves no route the contract lacks.
  */
 import { randomUUID } from 'node:crypto';
@@ -13,7 +13,7 @@ import { freshOrg, newAccount, startApp, touched, type TestApp } from './helpers
 
 type Spec = { paths: Record<string, Record<string, { 'x-milestone'?: string }>> };
 const spec = openapiDocument() as Spec;
-const IMPLEMENTED = ['B1'];
+const IMPLEMENTED = ['B1', 'B2'];
 const implementedOps = Object.entries(spec.paths).flatMap(([path, ops]) =>
   Object.entries(ops)
     .filter(([, op]) => typeof op === 'object' && op && IMPLEMENTED.includes(op['x-milestone'] ?? ''))
@@ -69,6 +69,23 @@ it('answers every implemented route as the contract says', async () => {
   await t.call('POST', '/auth/password/forgot', { body: { email: `${joiner.username}@example.com` } });
   const token = /token=([\w-]+)/.exec(t.mailer.outbox.at(-1)!.text)![1]!;
   await t.call('POST', '/auth/password/reset', { body: { token, newPassword: 'password789' } });
+  // B2: visits, uploads, files.
+  const guard = { token: o.guard.token, org: o.orgId };
+  const up = await t.call('POST', '/uploads/sign', { ...guard, body: { purpose: 'id_image', contentType: 'image/jpeg' } });
+  await fetch(up.body.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) });
+  const visitor = { name: 'Contract Visitor', phone: '+92 300 7654321', idType: 'cnic', idNumber: '35202-7777777-1' };
+  await t.call('POST', '/visits/check', { ...guard, body: { name: visitor.name, phone: visitor.phone } });
+  const created = await t.call('POST', '/visits', { ...guard, body: { visitor, purpose: 'Audit', consent: true, idImageKey: up.body.key } });
+  const visitId = created.body.visit.id as string;
+  await t.call('GET', '/visits', guard);
+  await t.call('GET', '/visits/counts', guard);
+  await t.call('GET', '/visits/summary', guard);
+  await t.call('GET', `/visits/${visitId}`, guard);
+  await t.call('POST', `/visits/${visitId}/reveal-id`, guard);
+  await t.call('GET', `/files/${encodeURIComponent(up.body.key as string)}`, guard);
+  await t.call('POST', `/visits/${visitId}/check-out`, { ...guard, body: {} });
+  await t.call('POST', `/visits/${visitId}/check-in`, { ...guard, body: {} });
+  await t.call('GET', '/hosts', guard);
   expect([...touched].sort()).toEqual(expect.arrayContaining([...implementedOps].sort()));
 });
 
@@ -76,7 +93,7 @@ it('answers unknown routes, routes of later milestones and bad JSON with {code, 
   const server = t.app.getHttpServer();
   const unknown = await request(server).get('/v1/nothing-here');
   expect([unknown.status, unknown.body]).toEqual([404, { code: 'not_found', message: 'Not found' }]);
-  const later = await request(server).get('/v1/visits').set('Authorization', `Bearer ${(await t.signIn('sara.qureshi')).tokens.accessToken}`);
+  const later = await request(server).get('/v1/passes').set('Authorization', `Bearer ${(await t.signIn('sara.qureshi')).tokens.accessToken}`);
   expect([later.status, later.body.code]).toEqual([404, 'not_found']);
   const badJson = await request(server).post('/v1/auth/login').set('Content-Type', 'application/json').set('Idempotency-Key', randomUUID()).send('{"username":');
   expect([badJson.status, badJson.body.code]).toEqual([400, 'validation']);

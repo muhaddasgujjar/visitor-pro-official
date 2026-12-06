@@ -27,12 +27,27 @@ const schema = z
     TRUST_PROXY: z.coerce.number().int().min(0).default(0),
     /** Per-IP limits on the auth routes. Only the test suite turns them off (and tests them on their own). */
     RATE_LIMITS: z.enum(['on', 'off']).default('on'),
-    S3_ENDPOINT: z.string().url().optional(),
-    S3_BUCKET: z.string().optional(),
-    S3_ACCESS_KEY: z.string().optional(),
-    S3_SECRET_KEY: z.string().optional(),
+    /** Private bucket for ID images and photos (B2). The API itself talks to S3_ENDPOINT. */
+    S3_ENDPOINT: z.string().url(),
+    /**
+     * The address phones use for signed upload and view URLs, when it differs from S3_ENDPOINT (in
+     * Docker the API reaches http://s3:8333, a phone needs http://<LAN IP>:8333). The URL is signed
+     * for this host, so it must be the one the phone calls.
+     */
+    S3_PUBLIC_ENDPOINT: z.string().url().optional(),
+    S3_BUCKET: z.string().min(3),
+    S3_REGION: z.string().default('us-east-1'),
+    S3_ACCESS_KEY: z.string().min(1),
+    S3_SECRET_KEY: z.string().min(1),
+    /** "Today" for summaries and duplicate checks (organizations have no time zone of their own yet). */
+    APP_TIMEZONE: z.string().default('Asia/Karachi'),
   })
   .superRefine((env, ctx) => {
+    try {
+      new Intl.DateTimeFormat('en', { timeZone: env.APP_TIMEZONE });
+    } catch {
+      ctx.addIssue({ code: 'custom', path: ['APP_TIMEZONE'], message: 'is not a known time zone' });
+    }
     if (env.NODE_ENV === 'production' && env.RATE_LIMITS === 'off') {
       ctx.addIssue({ code: 'custom', path: ['RATE_LIMITS'], message: 'rate limits cannot be off in production' });
     }

@@ -3,9 +3,14 @@
  * app can switch from the mock to this API by setting EXPO_PUBLIC_API_URL alone. Password for every
  * account: visitorpro. All people are fictional. Runs as the owner role; safe to run again.
  */
-import { Pool } from 'pg';
+import { randomUUID } from 'node:crypto';
+
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Pool, type PoolClient } from 'pg';
 
 import { hashPassword } from '../src/auth/passwords';
+import { sha256Hex } from '../src/common/crypto';
+import { OrgKeys, type Executor } from '../src/keys/org-keys';
 
 export const SEED_PASSWORD = 'visitorpro';
 
@@ -28,6 +33,24 @@ export const SEED = {
     zoya: 'c3000000-0000-4000-8000-000000000006',
     ali: 'c3000000-0000-4000-8000-000000000007',
   },
+  /** Visits of Crescent Tech Park, as in the mock (B2). */
+  visits: {
+    rina: 'c4000000-0000-4000-8000-000000000001',
+    bilal: 'c4000000-0000-4000-8000-000000000002',
+    sana: 'c4000000-0000-4000-8000-000000000003',
+    usman: 'c4000000-0000-4000-8000-000000000004',
+    hira: 'c4000000-0000-4000-8000-000000000005',
+  },
+} as const;
+
+/** ID numbers of the sample visitors and watchlist (fictional), so tests can match them. */
+export const SEED_IDS = {
+  rina: '35202-1234482-1',
+  bilal: '42101-7654321-3',
+  sana: '61101-2345678-5',
+  usman: '35201-8765432-7',
+  hira: '37405-1122334-9',
+  watchlisted: '35202-9988552-1',
 } as const;
 
 const PEOPLE: [keyof typeof SEED.users, string, string][] = [
@@ -96,6 +119,9 @@ export async function seed(ownerUrl: string): Promise<void> {
        on conflict do nothing`,
       [orgs.crescent, orgs.lakeview],
     );
+    const masterKey = process.env.MASTER_KEY;
+    if (!masterKey) throw new Error('Set MASTER_KEY: the seed encrypts sample ID numbers with the API\'s keys');
+    await seedVisits(client, new OrgKeys(masterKey));
     await client.query('commit');
   } catch (e) {
     await client.query('rollback');
@@ -106,6 +132,100 @@ export async function seed(ownerUrl: string): Promise<void> {
   }
 }
 
+type SampleVisit = {
+  key: keyof typeof SEED.visits;
+  name: string;
+  company: string;
+  purpose: string;
+  status: 'on_site' | 'expected' | 'left';
+  /** Hours from now. */
+  inAt: number | null;
+  outAt: number | null;
+  expectedAt: number | null;
+  passNumber: string;
+  passFrom: number;
+  passTo: number;
+  phone: string;
+  host: keyof typeof SEED.users;
+};
+
+// Times are relative to the seed run: Bilal's pass ended an hour ago (overstay), Sana is expected.
+const SAMPLE_VISITS: SampleVisit[] = [
+  { key: 'rina', name: 'Rina Sari', company: 'Maju Jaya Ltd', purpose: 'Business meeting', status: 'on_site', inAt: -2, outAt: null, expectedAt: -2.5, passNumber: 'VP-0471', passFrom: -2, passTo: 8, phone: '+92 300 1110001', host: 'hamza' },
+  { key: 'bilal', name: 'Bilal Ahmed', company: 'Nova Logistics', purpose: 'Delivery', status: 'on_site', inAt: -11, outAt: null, expectedAt: -11.5, passNumber: 'VP-0468', passFrom: -11, passTo: -1, phone: '+92 300 1110002', host: 'maryam' },
+  { key: 'sana', name: 'Sana Malik', company: 'Orbit Interiors', purpose: 'Interview', status: 'expected', inAt: null, outAt: null, expectedAt: 1, passNumber: 'VP-0472', passFrom: -3, passTo: 8, phone: '+92 300 1110003', host: 'hamza' },
+  { key: 'usman', name: 'Usman Tariq', company: 'Blue Ridge Supply', purpose: 'Maintenance', status: 'on_site', inAt: -3, outAt: null, expectedAt: -3.5, passNumber: 'VP-0469', passFrom: -3, passTo: 7, phone: '+92 300 1110004', host: 'hamza' },
+  { key: 'hira', name: 'Hira Farooq', company: 'Crescent Foods', purpose: 'Meeting', status: 'left', inAt: -4, outAt: -1, expectedAt: -4.5, passNumber: 'VP-0466', passFrom: -4, passTo: 6, phone: '+92 300 1110005', host: 'hamza' },
+];
+
+const HISTORY: [string, string][] = [
+  ['Adeel Shah', 'Metro Prints'], ['Bushra Khan', 'Sky Telecom'], ['Danish Ali', 'Nova Logistics'], ['Erum Javed', 'Zenith Audit'],
+  ['Faisal Noor', 'Apex Couriers'], ['Ghazala Pervez', 'Pine Labs'], ['Haris Butt', 'Blue Ridge Supply'], ['Iqra Saleem', 'Orbit Interiors'],
+  ['Junaid Akhtar', 'Crescent Foods'], ['Kiran Abbas', 'Maju Jaya Ltd'], ['Laiba Riaz', 'Metro Prints'], ['Mohsin Raza', 'Sky Telecom'],
+  ['Nimra Aslam', 'Nova Logistics'], ['Omer Farooq', 'Zenith Audit'], ['Parveen Akram', 'Apex Couriers'], ['Qasim Ali', 'Pine Labs'],
+  ['Rabia Anwar', 'Blue Ridge Supply'], ['Saad Hassan', 'Orbit Interiors'], ['Tahira Bibi', 'Crescent Foods'], ['Umair Khalid', 'Maju Jaya Ltd'],
+  ['Waqas Ahmed', 'Metro Prints'], ['Yasmin Shah', 'Sky Telecom'],
+];
+
+/**
+ * Crescent's visitors, passes and watchlist (B2), encrypted with the same per-organization keys the
+ * API uses. Only on an organization without visits, so running the seed again changes nothing.
+ */
+async function seedVisits(client: PoolClient, keys: OrgKeys): Promise<void> {
+  const org = orgs.crescent;
+  const existing = await client.query('select 1 from visits where org_id = $1 limit 1', [org]);
+  if (existing.rowCount) return;
+  const db = drizzle(client) as unknown as Executor;
+  const hours = (h: number | null) => (h === null ? null : new Date(Date.now() + h * 3_600_000));
+  const history: SampleVisit[] = HISTORY.map(([name, company], i) => {
+    const day = -24 * (1 + Math.floor(i / 4)) - 2;
+    return {
+      key: `h${i}` as SampleVisit['key'], name, company, purpose: i % 2 ? 'Delivery' : 'Meeting', status: 'left',
+      inAt: day, outAt: day + 1 + (i % 3), expectedAt: day, passNumber: `VP-03${String(i).padStart(2, '0')}`, passFrom: day, passTo: day + 10,
+      phone: `+92 301 22200${String(i).padStart(2, '0')}`, host: 'hamza',
+    };
+  });
+  for (const [i, v] of [...SAMPLE_VISITS, ...history].entries()) {
+    const idNumber = (SEED_IDS as Record<string, string>)[v.key] ?? `3520${i % 10}-${String(1000000 + i * 7919).slice(0, 7)}-${i % 10}`;
+    const id = await keys.protectId(db, org, idNumber);
+    const visitorId = randomUUID();
+    await client.query(
+      `insert into visitors (id, org_id, name, phone, company, id_type, id_number_cipher, id_number_hash, id_number_masked)
+       values ($1, $2, $3, $4, $5, 'cnic', $6, $7, $8)`,
+      [visitorId, org, v.name, v.phone, v.company, id.cipher, id.hash, id.masked],
+    );
+    const visitId = (SEED.visits as Record<string, string>)[v.key] ?? randomUUID();
+    const host = users[v.host];
+    await client.query(
+      `insert into visits (id, org_id, visitor_id, host_id, registered_by, site_id, purpose, status, expected_at, in_at, out_at, consent_at, consent_version, created_at)
+       values ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10, $9, case when $9::timestamptz is null then null else 'v1' end, coalesce($9, $8))`,
+      [visitId, org, visitorId, host, sites.main, v.purpose, v.status, hours(v.expectedAt), hours(v.inAt), hours(v.outAt)],
+    );
+    const passId = randomUUID();
+    const from = hours(v.passFrom)!;
+    const to = hours(v.passTo)!;
+    const { token, kid } = await keys.signQr(db, org, { org, pass: passId, site: sites.main, nbf: Math.floor(from.getTime() / 1000), exp: Math.floor(to.getTime() / 1000) });
+    await client.query(
+      `insert into passes (id, org_id, visit_id, number, qr_token, token_hash, kid, site_id, valid_from, valid_to, status, issued_by)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [passId, org, visitId, v.passNumber, token, sha256Hex(token), kid, sites.main, from, to, v.status === 'expected' ? 'active' : 'used', host],
+    );
+  }
+  // New pass numbers continue after the sample ones.
+  await client.query(`insert into org_counters (org_id, name, value) values ($1, 'pass', 500) on conflict do nothing`, [org]);
+  // The mock's watchlist: a name, and an ID number (matched by keyed hash).
+  const watched = await keys.protectId(db, org, SEED_IDS.watchlisted);
+  await client.query(
+    `insert into watchlist (org_id, name, reason_code, created_by, created_at) values ($1, 'Kashif M.', 'banned', $2, now() - interval '30 days')`,
+    [org, users.sara],
+  );
+  await client.query(
+    `insert into watchlist (org_id, id_hash, id_number_cipher, id_number_masked, reason_code, created_by, created_at)
+     values ($1, $2, $3, $4, 'failed_id', $5, now() - interval '100 days')`,
+    [org, watched.hash, watched.cipher, watched.masked, users.sara],
+  );
+}
+
 if (require.main === module) {
   const url = process.env.DATABASE_OWNER_URL;
   if (!url) {
@@ -113,7 +233,7 @@ if (require.main === module) {
     process.exit(1);
   }
   seed(url)
-    .then(() => console.log(`Seeded: 2 organizations, ${PEOPLE.length} accounts (password: ${SEED_PASSWORD})`))
+    .then(() => console.log(`Seeded: 2 organizations, ${PEOPLE.length} accounts (password: ${SEED_PASSWORD}), sample visits`))
     .catch((e: unknown) => {
       console.error(e instanceof Error ? e.message : e);
       process.exit(1);

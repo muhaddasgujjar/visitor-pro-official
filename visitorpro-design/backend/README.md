@@ -4,8 +4,15 @@ NestJS 11 API for the VisitorPro mobile app. The rules it keeps are in
 [`../docs/backend-contract.md`](../docs/backend-contract.md); every route is in
 [`../docs/openapi.yaml`](../docs/openapi.yaml), served at `/v1/openapi.json`.
 
-Milestone **B1** is built: health, OpenAPI, auth, `/me`, organizations, members, join requests and
-settings. Later routes answer 404 `not_found` until their milestone (see `x-milestone` in the spec).
+Built so far:
+
+- **B1:** health, OpenAPI, auth, `/me`, organizations, members, join requests and settings.
+- **B2:** visits (list, counts, home summary, duplicate and watchlist pre-check, walk-in registration
+  with a signed QR pass, detail and timeline, audited ID reveal, check-in, check-out), hosts, uploads
+  and files by signed URLs. ID numbers are encrypted per organization; images live in a private
+  S3 bucket (SeaweedFS locally).
+
+Later routes answer 404 `not_found` until their milestone (see `x-milestone` in the spec).
 
 ## Run everything in Docker
 
@@ -21,7 +28,7 @@ To start again from an empty database: `docker compose down -v && docker compose
 ## Run the API on the host (for development)
 
 ```sh
-docker compose up -d postgres redis
+docker compose up -d postgres redis s3
 cp .env.example .env
 npm ci
 npm run db:reset                  # roles + database (dropped first), migrations, seed
@@ -33,7 +40,7 @@ npm run dev                       # http://localhost:3000/v1, restarts on change
 ```sh
 npm run lint
 npm run typecheck
-npm test                          # needs postgres and redis from docker compose; makes its own visitorpro_test database
+npm test                          # needs postgres, redis and s3 from docker compose; makes its own visitorpro_test database
 npm run build
 ```
 
@@ -52,6 +59,10 @@ Password for all of them: `visitorpro`.
 | kamran.butt | guard (Gate 2) | |
 | zoya.rehman | staff, access off (log-in answers `member_disabled`) | |
 | ali.raza | no organization (to try create or join) | |
+
+Crescent Tech Park also has sample visits (Rina Sari on site, Bilal Ahmed overstaying, Sana Malik
+expected, Usman Tariq on site, Hira Farooq left, and older history) and two watchlist entries: the name
+`Kashif M.` and the ID number `35202-9988552-1`.
 
 Emails are the username without the dot at `example.com` (for example `hamzaali@example.com`).
 Mail is printed to the API log (`MAIL_TRANSPORT=console`), so password-reset links show up in
@@ -74,9 +85,12 @@ anything but `https://`.
      administrator PowerShell:
      `New-NetFirewallRule -DisplayName "VisitorPro API" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Private`
    Put the line in `mobile/.env.local` (not committed), or set it in the shell before starting.
+   Photos and ID images go straight from the phone to the S3 store by signed URL, so the phone must
+   reach it too: set `S3_PUBLIC_ENDPOINT=http://<LAN IP>:8333` for the API (in `.env`, or before
+   `docker compose up`) and allow port 8333 through the firewall like port 3000.
 3. Restart Metro with a clean cache so the new value is picked up: `npx expo start -c`.
-4. Sign in as `sara.qureshi` / `visitorpro`. Screens whose routes come in later milestones (visits,
-   passes, requests, …) answer 404 until then.
+4. Sign in as `sara.qureshi` / `visitorpro`. Screens whose routes come in later milestones (passes,
+   requests, …) answer 404 until then.
 
 ## Layout
 

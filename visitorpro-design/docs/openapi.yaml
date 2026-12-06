@@ -636,7 +636,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VisitPage' }
-        default: { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
     post:
       tags: [Visits]
       operationId: createVisit
@@ -659,7 +661,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CreateVisitResponse' }
-        default: { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /visits/counts:
     get:
       tags: [Visits]
@@ -672,7 +677,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VisitCounts' }
-        default: { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /visits/summary:
     get:
       tags: [Visits]
@@ -685,7 +692,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VisitSummary' }
-        default: { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /visits/check:
     post:
       tags: [Visits]
@@ -704,7 +712,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RegistrationCheck' }
-        default: { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /visits/{visitId}:
     parameters: [{ $ref: '#/components/parameters/VisitIdPath' }]
     get:
@@ -718,7 +729,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VisitDetail' }
-        default: { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /visits/{visitId}/reveal-id:
     parameters: [{ $ref: '#/components/parameters/VisitIdPath' }]
     post:
@@ -734,7 +747,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RevealIdResponse' }
-        default: { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /visits/{visitId}/check-in:
     parameters: [{ $ref: '#/components/parameters/VisitIdPath' }]
     post:
@@ -754,7 +771,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Visit' }
-        default: { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /visits/{visitId}/check-out:
     parameters: [{ $ref: '#/components/parameters/VisitIdPath' }]
     post:
@@ -774,7 +795,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Visit' }
-        default: { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /hosts:
     get:
       tags: [Visits]
@@ -789,7 +814,8 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Host' }
-        default: { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /uploads/sign:
     post:
       tags: [Files]
@@ -802,12 +828,15 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/SignUploadInput' }
       responses:
-        '200':
+        '201':
           description: A presigned PUT URL (60 seconds)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SignedUpload' }
-        default: { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /files/{key}:
     get:
       tags: [Files]
@@ -826,7 +855,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SignedFile' }
-        default: { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
 
   # ---------------- Pre-booking and passes (B3) ----------------
   /invites:
@@ -1835,6 +1866,7 @@ components:
         nextCursor: { type: [string, 'null'] }
     VisitEvent:
       type: object
+      unevaluatedProperties: false
       required: [type, at, byName, syncedAt]
       properties:
         type: { type: string, enum: [expected, registered, checked_in, checked_out, overstay, id_viewed, watchlist_override] }
@@ -1870,6 +1902,7 @@ components:
       unevaluatedProperties: false
     VisitCounts:
       type: object
+      unevaluatedProperties: false
       required: [all, on_site, expected, left, overstay]
       properties:
         all: { type: integer }
@@ -1879,6 +1912,7 @@ components:
         overstay: { type: integer }
     VisitSummary:
       type: object
+      unevaluatedProperties: false
       required: [onSite, expected, leftToday, overstay, capacity, pendingRequests, staffOnDuty, activePasses, openAlerts, avgVisitMinutes, recent]
       properties:
         onSite: { type: integer }
@@ -1902,6 +1936,7 @@ components:
         idNumber: { type: string }
     RegistrationCheck:
       type: object
+      unevaluatedProperties: false
       required: [duplicates, watchlist]
       properties:
         duplicates: { type: array, items: { $ref: '#/components/schemas/Visit' } }
@@ -1937,17 +1972,20 @@ components:
         at: { $ref: '#/components/schemas/DateTime' }
     CreateVisitResponse:
       type: object
+      unevaluatedProperties: false
       required: [visit, pass]
       properties:
         visit: { $ref: '#/components/schemas/Visit' }
         pass: { $ref: '#/components/schemas/Pass' }
     RevealIdResponse:
       type: object
+      unevaluatedProperties: false
       required: [idNumber]
       properties:
         idNumber: { type: string }
     Host:
       type: object
+      unevaluatedProperties: false
       required: [id, name]
       properties:
         id: { type: string }
@@ -1964,6 +2002,7 @@ components:
     PassStatusFilter: { type: string, enum: [all, active, used, expired, revoked] }
     Pass:
       type: object
+      unevaluatedProperties: false
       required: [id, orgId, visitId, number, qrToken, siteId, validFrom, validTo, status]
       properties:
         id: { type: string }
@@ -2434,6 +2473,7 @@ components:
         contentType: { type: string, enum: [image/jpeg, image/png] }
     SignedUpload:
       type: object
+      unevaluatedProperties: false
       required: [key, uploadUrl, expiresIn]
       properties:
         key: { type: string }
@@ -2441,6 +2481,7 @@ components:
         expiresIn: { type: integer }
     SignedFile:
       type: object
+      unevaluatedProperties: false
       required: [url, expiresIn]
       properties:
         url: { type: string }

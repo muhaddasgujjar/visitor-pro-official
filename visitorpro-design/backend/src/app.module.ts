@@ -13,13 +13,18 @@ import { ApiInterceptor } from './context/api.interceptor';
 import { ErrorFilter } from './context/error.filter';
 import { IdempotencyService } from './context/idempotency.service';
 import { DbService } from './db/db.service';
+import { FilesController, FilesService } from './files/files.controller';
+import { StorageService } from './files/storage.service';
 import { HealthController } from './health/health.controller';
+import { KeysService } from './keys/keys.service';
 import { MeController } from './me/me.controller';
 import { MembersController } from './members/members.controller';
 import { MembersService } from './members/members.service';
 import { OrgsController } from './orgs/orgs.controller';
 import { OrgsService } from './orgs/orgs.service';
 import { SettingsController, SettingsService } from './settings/settings.controller';
+import { VisitsController } from './visits/visits.controller';
+import { VisitsService } from './visits/visits.service';
 
 @Module({})
 export class AppModule {
@@ -27,7 +32,7 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [LoggerModule.forRoot(pinoParams(env.LOG_LEVEL))],
-      controllers: [HealthController, AuthController, MeController, OrgsController, MembersController, SettingsController],
+      controllers: [HealthController, AuthController, MeController, OrgsController, MembersController, SettingsController, VisitsController, FilesController],
       providers: [
         { provide: ENV, useValue: env },
         DbService,
@@ -39,6 +44,10 @@ export class AppModule {
         OrgsService,
         MembersService,
         SettingsService,
+        KeysService,
+        StorageService,
+        VisitsService,
+        FilesService,
         { provide: APP_INTERCEPTOR, useClass: ApiInterceptor },
         { provide: APP_FILTER, useClass: ErrorFilter },
       ],

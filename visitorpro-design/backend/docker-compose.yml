@@ -47,6 +47,8 @@ services:
     environment:
       <<: *db-urls
       NODE_ENV: development
+      # The seed encrypts the sample visitors' ID numbers with the same key as the API.
+      MASTER_KEY: bG9jYWwtZGV2LW1hc3Rlci1rZXktMzItYnl0ZXMhISE=
     command: sh -c "npm run db:setup && npm run db:migrate && npm run db:seed"
     depends_on:
       postgres: { condition: service_healthy }
@@ -69,10 +71,15 @@ services:
       S3_BUCKET: visitorpro
       S3_ACCESS_KEY: visitorpro
       S3_SECRET_KEY: visitorpro-dev-secret
+      # Signed photo URLs must name a host the phone can reach: set S3_PUBLIC_ENDPOINT=http://<LAN IP>:8333
+      # in the shell (or a .env next to this file) before `docker compose up`.
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:8333}
+      APP_TIMEZONE: Asia/Karachi
     ports: ['3000:3000']
     depends_on:
       db-init: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+      s3: { condition: service_started }
 
 volumes:
   pgdata:

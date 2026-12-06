@@ -121,11 +121,18 @@ host or registered; staff revoke passes they issued). 403 `forbidden` when the g
   the master key (an environment variable for now, a KMS later). Matching (duplicates, watchlist)
   uses a keyed HMAC-SHA-256 of the normalized number, never the number. Responses carry only the
   masked number (`·····-·······-4821`); the full number only from the audited reveal routes.
-- **Images** (B2): a private bucket; uploads and views by presigned URLs that expire in 60 seconds;
+  A ciphertext names its data key (kid), so retired keys still decrypt old rows.
+- **Images** (B2): a private bucket, objects under `<org_id>/<key>`; uploads and views by presigned
+  URLs that expire in 60 seconds. `POST /uploads/sign` records the key for the organization and
+  purpose; a visit accepts a key only if it is this organization's, of the right purpose, unused and
+  actually uploaded. Viewing an ID image needs `id.view` (staff: their own visitors) and is audited.
   ID images deleted after the organization's retention period (B7 job).
+- **Overstay** (B2) is derived, not stored: on site and the pass's `validTo` has passed.
 - **Consent** (B2): `consentAt` and `consentVersion` are stored with the visit; the version is not returned.
 
 ## 10. Passes and QR tokens (B3)
+
+B2 already issues the walk-in pass with a signed token (below); the pass routes come in B3.
 
 - `qrToken` is `base64url(header).base64url(payload).base64url(signature)`, Ed25519 over the first two
   parts. Header `{alg: "EdDSA", kid}`; payload `{org, pass, site, nbf, exp}` (`valid_from`, `valid_to`
