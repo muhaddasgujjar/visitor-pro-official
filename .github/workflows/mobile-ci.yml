@@ -1,0 +1,52 @@
+name: Mobile CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'visitorpro-design/mobile/**'
+      - 'visitorpro-design/tokens/**'
+      - 'visitorpro-design/design/canvas/**'
+      - '.github/workflows/mobile-ci.yml'
+  pull_request:
+    paths:
+      - 'visitorpro-design/mobile/**'
+      - 'visitorpro-design/tokens/**'
+      - 'visitorpro-design/design/canvas/**'
+      - '.github/workflows/mobile-ci.yml'
+
+concurrency:
+  group: mobile-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, type-check and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: visitorpro-design/mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      # Node 24.9+ is needed: the tests load ESM-only MSW dependencies through Jest's require(esm).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: visitorpro-design/mobile/package-lock.json
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test -- --ci

@@ -1,0 +1,50 @@
+import { z } from 'zod';
+
+import { t } from '@/i18n';
+
+/** Form rules shared by the account screens. Messages go through i18n. */
+export const usernameRule = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9._]{3,30}$/, { error: () => t('validation.username') });
+export const passwordRule = z.string().min(8, { error: () => t('validation.password') });
+export const nameRule = z.string().trim().min(2, { error: () => t('validation.name') });
+export const phoneRule = z
+  .string()
+  .trim()
+  .refine((v) => v === '' || /^\+?[\d\s-]{7,18}$/.test(v), { error: () => t('validation.phone') });
+
+export const loginSchema = z.object({
+  username: z.string().trim().min(1, { error: () => t('validation.required') }),
+  password: z.string().min(1, { error: () => t('validation.required') }),
+});
+export type LoginValues = z.infer<typeof loginSchema>;
+
+export const signupSchema = z.object({
+  name: nameRule,
+  username: usernameRule,
+  email: z.email({ error: () => t('validation.email') }),
+  password: passwordRule,
+});
+export type SignupValues = z.infer<typeof signupSchema>;
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, { error: () => t('validation.required') }),
+    newPassword: passwordRule,
+    confirm: z.string(),
+  })
+  .refine((v) => v.newPassword === v.confirm, { path: ['confirm'], error: () => t('validation.passwordMatch') })
+  .refine((v) => v.newPassword !== v.currentPassword, { path: ['newPassword'], error: () => t('validation.passwordSame') });
+export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
+
+/** Organization codes look like CTP-4821. */
+export const joinSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9]{2,6}-[A-Z0-9]{3,6}$/, { error: () => t('validation.code') }),
+});
+export type JoinValues = z.infer<typeof joinSchema>;
