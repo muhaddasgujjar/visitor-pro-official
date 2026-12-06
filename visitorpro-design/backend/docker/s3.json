@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "visitorpro",
+      "credentials": [{ "accessKey": "visitorpro", "secretKey": "visitorpro-dev-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

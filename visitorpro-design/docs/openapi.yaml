@@ -1,0 +1,2447 @@
+openapi: 3.1.0
+info:
+  title: VisitorPro API
+  version: 1.0.0
+  description: |
+    The VisitorPro REST API (PRD sections 8 to 11). Written from the mobile app's typed client
+    (mobile/src/api/client.ts and schema.ts) and its mock server (mobile/src/mocks/handlers.ts), which
+    is the source of truth for status codes and error codes. Rules and conventions are in
+    docs/backend-contract.md.
+
+    - Every route except sign-up, log-in, refresh and the two password routes needs `Authorization: Bearer`.
+    - Org-scoped routes need `X-Org-Id`, checked against the caller's memberships.
+    - Every write (POST, PATCH, DELETE) needs `Idempotency-Key`; a repeated key replays the stored answer.
+    - Errors are `{code, message}`; lists use cursor pagination (`cursor`, `limit`).
+    - `x-permissions` below is the role permission map. The server, the mobile app
+      (mobile/src/lib/permissions.ts) and this file must agree; a test checks it.
+    - `x-milestone` on each operation says which backend milestone implements it (B1 to B8).
+servers:
+  - url: http://localhost:3000/v1
+    description: Local (docker compose)
+x-permissions:
+  roles: [admin, staff, guard]
+  grants: [full, own, none]
+  map:
+    org.manage: { admin: full, staff: none, guard: none }
+    members.manage: { admin: full, staff: none, guard: none }
+    visitor.register: { admin: full, staff: full, guard: full }
+    request.decide: { admin: full, staff: full, guard: none }
+    visit.checkInOut: { admin: full, staff: full, guard: full }
+    id.view: { admin: full, staff: own, guard: full }
+    equipment.create: { admin: full, staff: full, guard: full }
+    equipment.verify: { admin: full, staff: none, guard: full }
+    watchlist.edit: { admin: full, staff: none, guard: none }
+    watchlist.override: { admin: full, staff: none, guard: full }
+    reports.view: { admin: full, staff: none, guard: none }
+    audit.read: { admin: full, staff: none, guard: none }
+    emergency.start: { admin: full, staff: none, guard: full }
+    emergency.mark: { admin: full, staff: full, guard: full }
+    emergency.end: { admin: full, staff: none, guard: none }
+    equipment.reopen: { admin: full, staff: none, guard: none }
+    pass.revoke: { admin: full, staff: own, guard: full }
+  audited: [id.view]
+
+security:
+  - bearer: []
+
+tags:
+  - name: System
+  - name: Auth
+  - name: Profile
+  - name: Organizations
+  - name: Members
+  - name: Settings
+  - name: Visits
+  - name: Passes
+  - name: Requests
+  - name: Equipment
+  - name: Watchlist
+  - name: Alerts
+  - name: Devices
+  - name: Emergency
+  - name: Reports
+  - name: Audit
+  - name: Files
+
+paths:
+  # ---------------- System ----------------
+  /health:
+    get:
+      tags: [System]
+      operationId: health
+      x-milestone: B1
+      security: []
+      summary: Liveness and database check
+      responses:
+        '200':
+          description: Up
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        '503':
+          description: A dependency is down
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+  /openapi.json:
+    get:
+      tags: [System]
+      operationId: openapi
+      x-milestone: B1
+      security: []
+      summary: This document, as JSON
+      responses:
+        '200':
+          description: The OpenAPI document
+          content:
+            application/json:
+              schema: { type: object }
+
+  # ---------------- Auth ----------------
+  /auth/signup:
+    post:
+      tags: [Auth]
+      operationId: signup
+      x-milestone: B1
+      security: []
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignupInput' }
+      responses:
+        '201':
+          description: Account created and signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      x-milestone: B1
+      security: []
+      description: |
+        401 `unauthorized` for a wrong username or password; 423 `locked_out` on the fifth wrong
+        password and while the 15-minute lock lasts; 403 `member_disabled` when every membership
+        of the account is turned off.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginInput' }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '423': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refresh
+      x-milestone: B1
+      security: []
+      description: |
+        Rotates the refresh token: the one sent stops working. Sending a refresh token that was
+        already rotated revokes the whole token family (every token of that sign-in) and returns 401.
+        403 `member_disabled` for a token revoked because an admin turned off access.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshInput' }
+      responses:
+        '200':
+          description: New tokens
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthTokens' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      x-milestone: B1
+      description: Ends this sign-in (the refresh token family and its access tokens).
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshInput' }
+      responses:
+        '204': { description: Signed out }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /auth/change-password:
+    post:
+      tags: [Auth]
+      operationId: changePassword
+      x-milestone: B1
+      description: 400 `wrong_password` when the current password is not right. Other sign-ins of the account end.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangePasswordInput' }
+      responses:
+        '204': { description: Changed }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /auth/password/forgot:
+    post:
+      tags: [Auth]
+      operationId: forgotPassword
+      x-milestone: B1
+      security: []
+      description: |
+        Always 202 for a valid email, whether or not an account has it. Three requests per email
+        per 15 minutes, then 429 `rate_limited`. The email holds
+        `visitorpro://reset-password?token=…`, valid for 30 minutes and once.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ForgotPasswordInput' }
+      responses:
+        '202': { description: Accepted }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /auth/password/reset:
+    post:
+      tags: [Auth]
+      operationId: resetPassword
+      x-milestone: B1
+      security: []
+      description: |
+        400 `invalid_reset_link` for a used, unknown or expired token. A reset clears the lockout and
+        ends every session of the account.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResetPasswordInput' }
+      responses:
+        '204': { description: Password changed }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  # ---------------- Profile ----------------
+  /me:
+    get:
+      tags: [Profile]
+      operationId: getMe
+      x-milestone: B1
+      responses:
+        '200':
+          description: The signed-in user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [Profile]
+      operationId: updateMe
+      x-milestone: B1
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateMeInput' }
+      responses:
+        '200':
+          description: Updated user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  # ---------------- Organizations ----------------
+  /orgs:
+    post:
+      tags: [Organizations]
+      operationId: createOrg
+      x-milestone: B1
+      description: The caller becomes its first admin. 409 `org_name_taken` for a name already used.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateOrgInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyOrganization' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /orgs/mine:
+    get:
+      tags: [Organizations]
+      operationId: myOrgs
+      x-milestone: B1
+      description: Organizations where the caller's membership is active, with their role and site.
+      responses:
+        '200':
+          description: My organizations
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MyOrganization' }
+        '401': { $ref: '#/components/responses/Error' }
+  /orgs/{orgId}:
+    parameters: [{ $ref: '#/components/parameters/OrgIdPath' }]
+    patch:
+      tags: [Organizations]
+      operationId: updateOrg
+      x-milestone: B1
+      x-permission: org.manage
+      description: 403 `wrong_org` when the path does not match `X-Org-Id`. Writes an `org.update` audit entry.
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateOrgInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Organization' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /orgs/{orgId}/code:
+    parameters: [{ $ref: '#/components/parameters/OrgIdPath' }]
+    post:
+      tags: [Organizations]
+      operationId: newJoinCode
+      x-milestone: B1
+      x-permission: org.manage
+      description: A new join code; the old one stops working at once. Writes an `org.code` audit entry.
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '200':
+          description: The new code
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JoinCodeResponse' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /orgs/join:
+    get:
+      tags: [Organizations]
+      operationId: myJoinRequests
+      x-milestone: B1
+      description: The caller's join requests, newest first.
+      responses:
+        '200':
+          description: My join requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/JoinRequest' }
+        '401': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Organizations]
+      operationId: joinOrg
+      x-milestone: B1
+      description: |
+        Asks to join with an organization code (case-insensitive). 404 `invalid_code` for an unknown
+        code; 409 `conflict` when already a member or a request is waiting.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JoinOrgInput' }
+      responses:
+        '201':
+          description: Request created (pending)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JoinRequest' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  # ---------------- Members ----------------
+  /members:
+    get:
+      tags: [Members]
+      operationId: listMembers
+      x-milestone: B1
+      x-permission: members.manage
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Members, active or not
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberPage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Members]
+      operationId: addMember
+      x-milestone: B1
+      x-permission: members.manage
+      description: 404 `not_found` for an unknown username; 409 `conflict` when already a member. Writes `member.add`.
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddMemberInput' }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /members/lookup:
+    get:
+      tags: [Members]
+      operationId: lookupMember
+      x-milestone: B1
+      x-permission: members.manage
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - name: username
+          in: query
+          required: true
+          description: A leading @ is ignored; case-insensitive.
+          schema: { type: string }
+      responses:
+        '200':
+          description: The account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberLookup' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /members/{userId}:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      tags: [Members]
+      operationId: updateMember
+      x-milestone: B1
+      x-permission: members.manage
+      description: |
+        409 `last_admin` when the change would leave no active admin. Turning access off revokes
+        every session of that person (their next refresh answers 403 `member_disabled`). Writes `member.update`.
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateMemberInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Members]
+      operationId: removeMember
+      x-milestone: B1
+      x-permission: members.manage
+      description: 409 `last_admin` for the last active admin. Writes `member.remove`.
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '204': { description: Removed }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /join-requests:
+    get:
+      tags: [Members]
+      operationId: listJoinRequests
+      x-milestone: B1
+      x-permission: members.manage
+      description: Pending requests to join this organization.
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Pending requests
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JoinRequestPage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /join-requests/{requestId}/decision:
+    parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Members]
+      operationId: decideJoinRequest
+      x-milestone: B1
+      x-permission: members.manage
+      description: |
+        Approve (role defaults to staff, site to the first site) or decline. 409 `conflict` when
+        already decided. Approval writes `member.join`.
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JoinDecisionInput' }
+      responses:
+        '200':
+          description: The decided request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JoinRequest' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  # ---------------- Settings ----------------
+  /settings:
+    get:
+      tags: [Settings]
+      operationId: getSettings
+      x-milestone: B1
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }]
+      responses:
+        '200':
+          description: Workspace settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Settings' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [Settings]
+      operationId: updateSettings
+      x-milestone: B1
+      x-permission: org.manage
+      description: |
+        Writes `settings.policy` for each switch that changes, and `settings.retention`,
+        `settings.photo_policy` and `settings.end_of_day`.
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateSettingsInput' }
+      responses:
+        '200':
+          description: Updated settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Settings' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  # ---------------- Visits (B2) ----------------
+  /visits:
+    get:
+      tags: [Visits]
+      operationId: listVisits
+      x-milestone: B2
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/VisitStatusFilter' }
+        - { $ref: '#/components/parameters/Search' }
+      responses:
+        '200':
+          description: Visits
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VisitPage' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Visits]
+      operationId: createVisit
+      x-milestone: B2
+      x-permission: visitor.register
+      description: |
+        400 `id_required`, `photo_required`, `consent_required`; 409 `watchlist_match` (send
+        `watchlistOverrideNote` with `watchlist.override`, else 403 `forbidden`).
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateVisitInput' }
+      responses:
+        '201':
+          description: Registered, with the pass
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateVisitResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /visits/counts:
+    get:
+      tags: [Visits]
+      operationId: visitCounts
+      x-milestone: B2
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/Search' }]
+      responses:
+        '200':
+          description: One count per filter
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VisitCounts' }
+        default: { $ref: '#/components/responses/Error' }
+  /visits/summary:
+    get:
+      tags: [Visits]
+      operationId: visitSummary
+      x-milestone: B2
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }]
+      responses:
+        '200':
+          description: Home cards
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VisitSummary' }
+        default: { $ref: '#/components/responses/Error' }
+  /visits/check:
+    post:
+      tags: [Visits]
+      operationId: checkRegistration
+      x-milestone: B2
+      x-permission: visitor.register
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegistrationCheckInput' }
+      responses:
+        '200':
+          description: Duplicates and watchlist match
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegistrationCheck' }
+        default: { $ref: '#/components/responses/Error' }
+  /visits/{visitId}:
+    parameters: [{ $ref: '#/components/parameters/VisitIdPath' }]
+    get:
+      tags: [Visits]
+      operationId: getVisit
+      x-milestone: B2
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }]
+      responses:
+        '200':
+          description: The visit with its timeline
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VisitDetail' }
+        default: { $ref: '#/components/responses/Error' }
+  /visits/{visitId}/reveal-id:
+    parameters: [{ $ref: '#/components/parameters/VisitIdPath' }]
+    post:
+      tags: [Visits]
+      operationId: revealVisitId
+      x-milestone: B2
+      x-permission: id.view
+      description: Writes an `id.view` (`id_access`) audit entry before answering. Staff only for visitors they host or registered.
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '200':
+          description: The full ID number
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RevealIdResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /visits/{visitId}/check-in:
+    parameters: [{ $ref: '#/components/parameters/VisitIdPath' }]
+    post:
+      tags: [Visits]
+      operationId: checkIn
+      x-milestone: B2
+      x-permission: visit.checkInOut
+      description: 409 `already_checked_in`, `pass_revoked`. `at` is the phone's time for an offline action.
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CheckInOutInput' }
+      responses:
+        '200':
+          description: The visit
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Visit' }
+        default: { $ref: '#/components/responses/Error' }
+  /visits/{visitId}/check-out:
+    parameters: [{ $ref: '#/components/parameters/VisitIdPath' }]
+    post:
+      tags: [Visits]
+      operationId: checkOut
+      x-milestone: B2
+      x-permission: visit.checkInOut
+      description: 409 `already_checked_out`, `equipment_open`.
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CheckInOutInput' }
+      responses:
+        '200':
+          description: The visit
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Visit' }
+        default: { $ref: '#/components/responses/Error' }
+  /hosts:
+    get:
+      tags: [Visits]
+      operationId: listHosts
+      x-milestone: B2
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }]
+      responses:
+        '200':
+          description: Active admins and staff who can host
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Host' }
+        default: { $ref: '#/components/responses/Error' }
+  /uploads/sign:
+    post:
+      tags: [Files]
+      operationId: signUpload
+      x-milestone: B2
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignUploadInput' }
+      responses:
+        '200':
+          description: A presigned PUT URL (60 seconds)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignedUpload' }
+        default: { $ref: '#/components/responses/Error' }
+  /files/{key}:
+    get:
+      tags: [Files]
+      operationId: getFile
+      x-milestone: B2
+      description: A presigned GET URL that expires in 60 seconds. ID images are audited.
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - name: key
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Signed URL
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignedFile' }
+        default: { $ref: '#/components/responses/Error' }
+
+  # ---------------- Pre-booking and passes (B3) ----------------
+  /invites:
+    post:
+      tags: [Passes]
+      operationId: createInvite
+      x-milestone: B3
+      x-permission: visitor.register
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateInviteInput' }
+      responses:
+        '201':
+          description: Expected visit with its pass
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InviteResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /passes:
+    get:
+      tags: [Passes]
+      operationId: listPasses
+      x-milestone: B3
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/PassStatusFilter' }
+        - { $ref: '#/components/parameters/Search' }
+      responses:
+        '200':
+          description: Passes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PassPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /passes/counts:
+    get:
+      tags: [Passes]
+      operationId: passCounts
+      x-milestone: B3
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/Search' }]
+      responses:
+        '200':
+          description: One count per filter
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PassCounts' }
+        default: { $ref: '#/components/responses/Error' }
+  /passes/gate-list:
+    get:
+      tags: [Passes]
+      operationId: gateList
+      x-milestone: B3
+      x-permission: visit.checkInOut
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }]
+      responses:
+        '200':
+          description: Token hashes for offline scanning; no ID data
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GateList' }
+        default: { $ref: '#/components/responses/Error' }
+  /passes/keys:
+    get:
+      tags: [Passes]
+      operationId: passKeys
+      x-milestone: B3
+      description: The organization's Ed25519 public keys for offline QR verification, by key id (`kid` in the token header).
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }]
+      responses:
+        '200':
+          description: Public keys
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PassKeys' }
+        default: { $ref: '#/components/responses/Error' }
+  /passes/scan:
+    post:
+      tags: [Passes]
+      operationId: scanPass
+      x-milestone: B3
+      x-permission: visit.checkInOut
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScanInput' }
+      responses:
+        '200':
+          description: Scan result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScanResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /passes/lookup-code:
+    post:
+      tags: [Passes]
+      operationId: lookupCode
+      x-milestone: B3
+      x-permission: visit.checkInOut
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LookupCodeInput' }
+      responses:
+        '200':
+          description: Scan result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScanResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /passes/{passId}:
+    parameters: [{ $ref: '#/components/parameters/PassIdPath' }]
+    get:
+      tags: [Passes]
+      operationId: getPass
+      x-milestone: B3
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }]
+      responses:
+        '200':
+          description: Pass detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PassDetail' }
+        default: { $ref: '#/components/responses/Error' }
+  /passes/{passId}/revoke:
+    parameters: [{ $ref: '#/components/parameters/PassIdPath' }]
+    post:
+      tags: [Passes]
+      operationId: revokePass
+      x-milestone: B3
+      x-permission: pass.revoke
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevokePassInput' }
+      responses:
+        '200':
+          description: The revoked pass
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PassDetail' }
+        default: { $ref: '#/components/responses/Error' }
+  /passes/{passId}/resend:
+    parameters: [{ $ref: '#/components/parameters/PassIdPath' }]
+    post:
+      tags: [Passes]
+      operationId: resendPass
+      x-milestone: B3
+      x-permission: visitor.register
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResendPassInput' }
+      responses:
+        '200':
+          description: Resent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResendPassResponse' }
+        default: { $ref: '#/components/responses/Error' }
+
+  # ---------------- Requests, alerts, devices, watchlist, emergency (B4) ----------------
+  /requests:
+    get:
+      tags: [Requests]
+      operationId: listRequests
+      x-milestone: B4
+      x-permission: request.decide
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' }]
+      responses:
+        '200':
+          description: Requests, soonest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RequestPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /requests/{requestId}/decision:
+    parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Requests]
+      operationId: decideRequest
+      x-milestone: B4
+      x-permission: request.decide
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RequestDecisionInput' }
+      responses:
+        '200':
+          description: The decided request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VisitorRequest' }
+        default: { $ref: '#/components/responses/Error' }
+  /alerts:
+    get:
+      tags: [Alerts]
+      operationId: listAlerts
+      x-milestone: B4
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+        - name: unread
+          in: query
+          schema: { type: string, enum: ['true', 'false'] }
+      responses:
+        '200':
+          description: Alerts for the caller's role
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlertPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /alerts/count:
+    get:
+      tags: [Alerts]
+      operationId: alertCount
+      x-milestone: B4
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }]
+      responses:
+        '200':
+          description: Unread count
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlertCount' }
+        default: { $ref: '#/components/responses/Error' }
+  /alerts/read-all:
+    post:
+      tags: [Alerts]
+      operationId: readAllAlerts
+      x-milestone: B4
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '200':
+          description: Unread count after
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlertCount' }
+        default: { $ref: '#/components/responses/Error' }
+  /alerts/{alertId}/read:
+    parameters:
+      - name: alertId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Alerts]
+      operationId: readAlert
+      x-milestone: B4
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '200':
+          description: The alert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Alert' }
+        default: { $ref: '#/components/responses/Error' }
+  /devices:
+    post:
+      tags: [Devices]
+      operationId: registerDevice
+      x-milestone: B4
+      description: A token belongs to one member at a time.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterDeviceInput' }
+      responses:
+        '204': { description: Registered }
+        default: { $ref: '#/components/responses/Error' }
+  /devices/{token}:
+    delete:
+      tags: [Devices]
+      operationId: removeDevice
+      x-milestone: B4
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '204': { description: Removed }
+        default: { $ref: '#/components/responses/Error' }
+  /watchlist:
+    get:
+      tags: [Watchlist]
+      operationId: listWatchlist
+      x-milestone: B4
+      x-permission: watchlist.edit
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' }]
+      responses:
+        '200':
+          description: Entries (masked numbers only)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WatchlistPage' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Watchlist]
+      operationId: addWatchlist
+      x-milestone: B4
+      x-permission: watchlist.edit
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddWatchlistInput' }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WatchlistEntry' }
+        default: { $ref: '#/components/responses/Error' }
+  /watchlist/{entryId}:
+    delete:
+      tags: [Watchlist]
+      operationId: removeWatchlist
+      x-milestone: B4
+      x-permission: watchlist.edit
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+        - name: entryId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '204': { description: Removed }
+        default: { $ref: '#/components/responses/Error' }
+  /emergency:
+    get:
+      tags: [Emergency]
+      operationId: emergencyStatus
+      x-milestone: B4
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }]
+      responses:
+        '200':
+          description: Status for the banner
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmergencyStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /emergency/start:
+    post:
+      tags: [Emergency]
+      operationId: startEmergency
+      x-milestone: B4
+      x-permission: emergency.start
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '200':
+          description: The roll call
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RollCall' }
+        default: { $ref: '#/components/responses/Error' }
+  /emergency/roll-call:
+    get:
+      tags: [Emergency]
+      operationId: rollCall
+      x-milestone: B4
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }]
+      responses:
+        '200':
+          description: The roll call
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RollCall' }
+        default: { $ref: '#/components/responses/Error' }
+  /emergency/mark-safe:
+    post:
+      tags: [Emergency]
+      operationId: markSafe
+      x-milestone: B4
+      x-permission: emergency.mark
+      description: 409 `emergency_ended` for a mark on an emergency that has ended. Newest mark by `at` wins.
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MarkSafeInput' }
+      responses:
+        '200':
+          description: The roll call
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RollCall' }
+        default: { $ref: '#/components/responses/Error' }
+  /emergency/alert-security:
+    post:
+      tags: [Emergency]
+      operationId: alertSecurity
+      x-milestone: B4
+      x-permission: emergency.mark
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '200':
+          description: Unread count
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlertCount' }
+        default: { $ref: '#/components/responses/Error' }
+  /emergency/end:
+    post:
+      tags: [Emergency]
+      operationId: endEmergency
+      x-milestone: B4
+      x-permission: emergency.end
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '200':
+          description: Summary
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmergencySummary' }
+        default: { $ref: '#/components/responses/Error' }
+
+  # ---------------- Equipment (B5) ----------------
+  /equipment:
+    get:
+      tags: [Equipment]
+      operationId: listEquipment
+      x-milestone: B5
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Search' }
+        - name: tab
+          in: query
+          schema: { $ref: '#/components/schemas/EquipmentTab' }
+        - name: direction
+          in: query
+          schema: { $ref: '#/components/schemas/EquipmentDirection' }
+      responses:
+        '200':
+          description: Equipment passes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentPage' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Equipment]
+      operationId: createEquipment
+      x-milestone: B5
+      x-permission: equipment.create
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateEquipmentInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentPass' }
+        default: { $ref: '#/components/responses/Error' }
+  /equipment/counts:
+    get:
+      tags: [Equipment]
+      operationId: equipmentCounts
+      x-milestone: B5
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/Search' }]
+      responses:
+        '200':
+          description: One count per tab
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentCounts' }
+        default: { $ref: '#/components/responses/Error' }
+  /equipment/{passId}:
+    parameters: [{ $ref: '#/components/parameters/PassIdPath' }]
+    get:
+      tags: [Equipment]
+      operationId: getEquipment
+      x-milestone: B5
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }]
+      responses:
+        '200':
+          description: The pass
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentPass' }
+        default: { $ref: '#/components/responses/Error' }
+  /equipment/{passId}/return-check:
+    parameters: [{ $ref: '#/components/parameters/PassIdPath' }]
+    post:
+      tags: [Equipment]
+      operationId: returnCheck
+      x-milestone: B5
+      x-permission: equipment.verify
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReturnCheckInput' }
+      responses:
+        '200':
+          description: The pass
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentPass' }
+        default: { $ref: '#/components/responses/Error' }
+  /equipment/{passId}/reopen:
+    parameters: [{ $ref: '#/components/parameters/PassIdPath' }]
+    post:
+      tags: [Equipment]
+      operationId: reopenEquipment
+      x-milestone: B5
+      x-permission: equipment.reopen
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReopenEquipmentInput' }
+      responses:
+        '200':
+          description: The pass
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentPass' }
+        default: { $ref: '#/components/responses/Error' }
+  /equipment/{passId}/reveal-id:
+    parameters: [{ $ref: '#/components/parameters/PassIdPath' }]
+    post:
+      tags: [Equipment]
+      operationId: revealDriverId
+      x-milestone: B5
+      x-permission: id.view
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '200':
+          description: The full driver ID
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RevealIdResponse' }
+        default: { $ref: '#/components/responses/Error' }
+
+  # ---------------- Reports and audit (B6) ----------------
+  /reports:
+    get:
+      tags: [Reports]
+      operationId: getReport
+      x-milestone: B6
+      x-permission: reports.view
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - name: range
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/ReportRange' }
+      responses:
+        '200':
+          description: Report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        default: { $ref: '#/components/responses/Error' }
+  /reports/export:
+    get:
+      tags: [Reports]
+      operationId: exportReport
+      x-milestone: B6
+      x-permission: reports.view
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - name: range
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/ReportRange' }
+      responses:
+        '200':
+          description: Signed URL of the PDF
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExportResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /audit:
+    get:
+      tags: [Audit]
+      operationId: listAudit
+      x-milestone: B6
+      x-permission: audit.read
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/AuditType' }
+      responses:
+        '200':
+          description: Audit entries, newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /audit/export:
+    get:
+      tags: [Audit]
+      operationId: exportAudit
+      x-milestone: B6
+      x-permission: audit.read
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/AuditType' }
+      responses:
+        '200':
+          description: CSV
+          content:
+            text/csv:
+              schema: { type: string }
+        default: { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 15-minute access token from log-in, sign-up or refresh.
+
+  parameters:
+    XOrgId:
+      name: X-Org-Id
+      in: header
+      required: true
+      description: The active organization. 403 `wrong_org` when the caller is not a member, 403 `member_disabled` when their access is off.
+      schema: { type: string }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Required on every write (400 `idempotency_key_required`). A repeat replays the stored answer with `Idempotent-Replay true`.
+      schema: { type: string, minLength: 8, maxLength: 128 }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Search:
+      name: q
+      in: query
+      schema: { type: string }
+    OrgIdPath:
+      name: orgId
+      in: path
+      required: true
+      schema: { type: string }
+    VisitIdPath:
+      name: visitId
+      in: path
+      required: true
+      schema: { type: string }
+    PassIdPath:
+      name: passId
+      in: path
+      required: true
+      schema: { type: string }
+
+  responses:
+    Error:
+      description: An error with a stable code
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorBody' }
+
+  schemas:
+    # ----- Common -----
+    ErrorCode:
+      type: string
+      enum: [network, unauthorized, forbidden, not_found, validation, conflict, locked_out, last_admin,
+        idempotency_key_required, wrong_org, username_taken, email_taken, org_name_taken, invalid_code,
+        member_disabled, watchlist_match, consent_required, id_required, photo_required,
+        equipment_photo_required, note_required, visitor_on_site, wrong_password, equipment_open,
+        pass_revoked, emergency_ended, invalid_reset_link, rate_limited, already_checked_in,
+        already_checked_out, unknown]
+    ErrorBody:
+      type: object
+      required: [code, message]
+      properties:
+        code: { $ref: '#/components/schemas/ErrorCode' }
+        message: { type: string }
+      unevaluatedProperties: false
+    DateTime: { type: string, format: date-time }
+    NullableDateTime: { type: [string, 'null'], format: date-time }
+    Health:
+      type: object
+      required: [status, db, redis]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        db: { type: string, enum: [up, down] }
+        redis: { type: string, enum: [up, down] }
+      unevaluatedProperties: false
+    Role: { type: string, enum: [admin, staff, guard] }
+    OrgType: { type: string, enum: [office, hotel, hospital, school, factory, warehouse, residential, events] }
+    OrgSize: { type: string, enum: ['1-10', '11-50', '51-200', '200+'] }
+    PhotoPolicy: { type: string, enum: [off, optional, required] }
+    RetentionDays: { type: integer, enum: [30, 90, 180, 365] }
+
+    # ----- Auth -----
+    User:
+      type: object
+      required: [id, username, name, email, phone, avatarUrl, title, avatarPreset]
+      properties:
+        id: { type: string }
+        username: { type: string }
+        name: { type: string }
+        email: { type: string }
+        phone: { type: [string, 'null'] }
+        avatarUrl: { type: [string, 'null'] }
+        title: { type: [string, 'null'] }
+        avatarPreset: { type: [integer, 'null'] }
+      unevaluatedProperties: false
+    SignupInput:
+      type: object
+      required: [username, email, password, name]
+      properties:
+        username: { type: string, pattern: '^[a-z0-9._]{3,30}$', description: Lower-cased by the server first. }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8, maxLength: 200 }
+        name: { type: string, minLength: 1 }
+        phone: { type: string }
+    LoginInput:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string }
+    RefreshInput:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    AuthTokens:
+      type: object
+      required: [accessToken, refreshToken, expiresIn]
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        expiresIn: { type: integer, description: Seconds the access token lasts (900). }
+      unevaluatedProperties: false
+    AuthResponse:
+      type: object
+      required: [user, tokens]
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        tokens: { $ref: '#/components/schemas/AuthTokens' }
+      unevaluatedProperties: false
+    ChangePasswordInput:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string }
+        newPassword: { type: string, minLength: 8, maxLength: 200 }
+    ForgotPasswordInput:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+    ResetPasswordInput:
+      type: object
+      required: [token, newPassword]
+      properties:
+        token: { type: string }
+        newPassword: { type: string, minLength: 8, maxLength: 200 }
+    UpdateMeInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 2 }
+        phone: { type: [string, 'null'] }
+        title: { type: [string, 'null'] }
+        avatarPreset: { type: [integer, 'null'], minimum: 0, maximum: 20 }
+
+    # ----- Organizations and members -----
+    Site:
+      type: object
+      required: [id, orgId, name]
+      properties:
+        id: { type: string }
+        orgId: { type: string }
+        name: { type: string }
+      unevaluatedProperties: false
+    Organization:
+      type: object
+      required: [id, name, code, type, size, photoPolicy, retentionDays, sites]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        code: { type: string }
+        type: { $ref: '#/components/schemas/OrgType' }
+        size: { $ref: '#/components/schemas/OrgSize' }
+        photoPolicy: { $ref: '#/components/schemas/PhotoPolicy' }
+        retentionDays: { $ref: '#/components/schemas/RetentionDays' }
+        sites:
+          type: array
+          items: { $ref: '#/components/schemas/Site' }
+    MyOrganization:
+      allOf:
+        - { $ref: '#/components/schemas/Organization' }
+        - type: object
+          required: [role, siteId]
+          properties:
+            role: { $ref: '#/components/schemas/Role' }
+            siteId: { type: [string, 'null'] }
+      unevaluatedProperties: false
+    CreateOrgInput:
+      type: object
+      required: [name, type, size, siteName]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        type: { $ref: '#/components/schemas/OrgType' }
+        size: { $ref: '#/components/schemas/OrgSize' }
+        siteName: { type: string, minLength: 1, maxLength: 120 }
+    UpdateOrgInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        type: { $ref: '#/components/schemas/OrgType' }
+        size: { $ref: '#/components/schemas/OrgSize' }
+        photoPolicy: { $ref: '#/components/schemas/PhotoPolicy' }
+    JoinOrgInput:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string }
+    JoinCodeResponse:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string }
+      unevaluatedProperties: false
+    Member:
+      type: object
+      required: [userId, username, name, role, siteId, active]
+      properties:
+        userId: { type: string }
+        username: { type: string }
+        name: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        siteId: { type: [string, 'null'] }
+        active: { type: boolean }
+      unevaluatedProperties: false
+    MemberPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Member' } }
+        nextCursor: { type: [string, 'null'] }
+      unevaluatedProperties: false
+    AddMemberInput:
+      type: object
+      required: [username, role]
+      properties:
+        username: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        siteId: { type: [string, 'null'] }
+    UpdateMemberInput:
+      type: object
+      properties:
+        role: { $ref: '#/components/schemas/Role' }
+        siteId: { type: [string, 'null'] }
+        active: { type: boolean }
+    MemberLookup:
+      type: object
+      required: [username, name, member]
+      properties:
+        username: { type: string }
+        name: { type: string }
+        member: { type: boolean }
+      unevaluatedProperties: false
+    JoinRequestStatus: { type: string, enum: [pending, approved, declined] }
+    JoinRequest:
+      type: object
+      required: [id, orgId, orgName, userId, username, name, status, createdAt]
+      properties:
+        id: { type: string }
+        orgId: { type: string }
+        orgName: { type: string }
+        userId: { type: string }
+        username: { type: string }
+        name: { type: string }
+        status: { $ref: '#/components/schemas/JoinRequestStatus' }
+        createdAt: { $ref: '#/components/schemas/DateTime' }
+      unevaluatedProperties: false
+    JoinRequestPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/JoinRequest' } }
+        nextCursor: { type: [string, 'null'] }
+      unevaluatedProperties: false
+    JoinDecisionInput:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [approve, decline] }
+        role: { $ref: '#/components/schemas/Role' }
+    Settings:
+      type: object
+      required: [requireIdScan, requirePhoto, hostApproval, consent, overstayAlerts, watchlistScreening, retentionDays, photoPolicy, capacity, endOfDay]
+      properties:
+        requireIdScan: { type: boolean }
+        requirePhoto: { type: boolean }
+        hostApproval: { type: boolean }
+        consent: { type: boolean }
+        overstayAlerts: { type: boolean }
+        watchlistScreening: { type: boolean }
+        retentionDays: { $ref: '#/components/schemas/RetentionDays' }
+        photoPolicy: { $ref: '#/components/schemas/PhotoPolicy' }
+        capacity: { type: [integer, 'null'], minimum: 1 }
+        endOfDay: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+      unevaluatedProperties: false
+    UpdateSettingsInput:
+      type: object
+      properties:
+        requireIdScan: { type: boolean }
+        requirePhoto: { type: boolean }
+        hostApproval: { type: boolean }
+        consent: { type: boolean }
+        overstayAlerts: { type: boolean }
+        watchlistScreening: { type: boolean }
+        retentionDays: { $ref: '#/components/schemas/RetentionDays' }
+        photoPolicy: { $ref: '#/components/schemas/PhotoPolicy' }
+        capacity: { type: [integer, 'null'], minimum: 1 }
+        endOfDay: { type: string }
+
+    # ----- Visits -----
+    IdType: { type: string, enum: [cnic, passport, licence] }
+    VisitStatus: { type: string, enum: [expected, on_site, left, overstay, declined] }
+    VisitStatusFilter: { type: string, enum: [all, on_site, expected, left, overstay] }
+    VisitorSummary:
+      type: object
+      required: [id, name, phone, company, idType, idNumberMasked]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        phone: { type: string }
+        company: { type: string }
+        idType: { oneOf: [{ $ref: '#/components/schemas/IdType' }, { type: 'null' }] }
+        idNumberMasked: { type: [string, 'null'] }
+      unevaluatedProperties: false
+    VisitFields:
+      type: object
+      required: [id, orgId, visitor, hostId, hostName, siteId, purpose, scenario, status, expectedAt, inAt, outAt, consentAt, passNumber, registeredById]
+      properties:
+        id: { type: string }
+        orgId: { type: string }
+        visitor: { $ref: '#/components/schemas/VisitorSummary' }
+        hostId: { type: [string, 'null'] }
+        hostName: { type: [string, 'null'] }
+        siteId: { type: string }
+        purpose: { type: string }
+        scenario: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/VisitStatus' }
+        expectedAt: { $ref: '#/components/schemas/NullableDateTime' }
+        inAt: { $ref: '#/components/schemas/NullableDateTime' }
+        outAt: { $ref: '#/components/schemas/NullableDateTime' }
+        consentAt: { $ref: '#/components/schemas/NullableDateTime' }
+        passNumber: { type: [string, 'null'] }
+        registeredById: { type: [string, 'null'] }
+        scenarioDetails: { type: [object, 'null'], additionalProperties: { type: string } }
+    Visit:
+      allOf: [{ $ref: '#/components/schemas/VisitFields' }]
+      unevaluatedProperties: false
+    VisitPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Visit' } }
+        nextCursor: { type: [string, 'null'] }
+    VisitEvent:
+      type: object
+      required: [type, at, byName, syncedAt]
+      properties:
+        type: { type: string, enum: [expected, registered, checked_in, checked_out, overstay, id_viewed, watchlist_override] }
+        at: { $ref: '#/components/schemas/DateTime' }
+        byName: { type: [string, 'null'] }
+        syncedAt: { $ref: '#/components/schemas/NullableDateTime' }
+        gateName: { type: [string, 'null'] }
+    VisitDetail:
+      allOf:
+        - { $ref: '#/components/schemas/VisitFields' }
+        - type: object
+          required: [timeline, pass, photoKey, idImageKey, openEquipment, equipment]
+          properties:
+            timeline: { type: array, items: { $ref: '#/components/schemas/VisitEvent' } }
+            pass: { oneOf: [{ $ref: '#/components/schemas/Pass' }, { type: 'null' }] }
+            photoKey: { type: [string, 'null'] }
+            idImageKey: { type: [string, 'null'] }
+            openEquipment:
+              oneOf:
+                - { type: 'null' }
+                - type: object
+                  required: [id, number]
+                  properties: { id: { type: string }, number: { type: string } }
+            equipment:
+              type: array
+              items:
+                type: object
+                required: [id, number, status]
+                properties:
+                  id: { type: string }
+                  number: { type: string }
+                  status: { $ref: '#/components/schemas/EquipmentStatus' }
+      unevaluatedProperties: false
+    VisitCounts:
+      type: object
+      required: [all, on_site, expected, left, overstay]
+      properties:
+        all: { type: integer }
+        on_site: { type: integer }
+        expected: { type: integer }
+        left: { type: integer }
+        overstay: { type: integer }
+    VisitSummary:
+      type: object
+      required: [onSite, expected, leftToday, overstay, capacity, pendingRequests, staffOnDuty, activePasses, openAlerts, avgVisitMinutes, recent]
+      properties:
+        onSite: { type: integer }
+        expected: { type: integer }
+        leftToday: { type: integer }
+        overstay: { type: integer }
+        capacity: { type: [integer, 'null'] }
+        pendingRequests: { type: integer }
+        staffOnDuty: { type: integer }
+        activePasses: { type: integer }
+        openAlerts: { type: integer }
+        avgVisitMinutes: { type: [number, 'null'] }
+        recent: { type: array, items: { $ref: '#/components/schemas/Visit' } }
+    RegistrationCheckInput:
+      type: object
+      required: [name, phone]
+      properties:
+        name: { type: string }
+        phone: { type: string }
+        idType: { $ref: '#/components/schemas/IdType' }
+        idNumber: { type: string }
+    RegistrationCheck:
+      type: object
+      required: [duplicates, watchlist]
+      properties:
+        duplicates: { type: array, items: { $ref: '#/components/schemas/Visit' } }
+        watchlist:
+          oneOf:
+            - { type: 'null' }
+            - type: object
+              required: [reason]
+              properties: { reason: { type: string } }
+    CreateVisitInput:
+      type: object
+      required: [visitor, purpose, consent]
+      properties:
+        visitor:
+          type: object
+          required: [name, phone]
+          properties:
+            name: { type: string }
+            phone: { type: string }
+            company: { type: string }
+            idType: { $ref: '#/components/schemas/IdType' }
+            idNumber: { type: string }
+        hostId: { type: string }
+        purpose: { type: string }
+        scenario: { type: string }
+        scenarioDetails: { type: object, additionalProperties: { type: string } }
+        siteId: { type: string }
+        consent: { type: boolean }
+        consentVersion: { type: string }
+        photoKey: { type: string }
+        idImageKey: { type: string }
+        watchlistOverrideNote: { type: string }
+        at: { $ref: '#/components/schemas/DateTime' }
+    CreateVisitResponse:
+      type: object
+      required: [visit, pass]
+      properties:
+        visit: { $ref: '#/components/schemas/Visit' }
+        pass: { $ref: '#/components/schemas/Pass' }
+    RevealIdResponse:
+      type: object
+      required: [idNumber]
+      properties:
+        idNumber: { type: string }
+    Host:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    CheckInOutInput:
+      type: object
+      properties:
+        at: { $ref: '#/components/schemas/DateTime' }
+        gate: { type: string }
+
+    # ----- Passes -----
+    InviteChannel: { type: string, enum: [whatsapp, sms, email] }
+    PassStatus: { type: string, enum: [active, used, expired, revoked] }
+    PassStatusFilter: { type: string, enum: [all, active, used, expired, revoked] }
+    Pass:
+      type: object
+      required: [id, orgId, visitId, number, qrToken, siteId, validFrom, validTo, status]
+      properties:
+        id: { type: string }
+        orgId: { type: string }
+        visitId: { type: string }
+        number: { type: string }
+        qrToken: { type: string, description: 'Ed25519-signed token: base64url(header).base64url(payload).base64url(signature); header carries kid.' }
+        siteId: { type: string }
+        validFrom: { $ref: '#/components/schemas/DateTime' }
+        validTo: { $ref: '#/components/schemas/DateTime' }
+        status: { $ref: '#/components/schemas/PassStatus' }
+    PassListItem:
+      allOf:
+        - { $ref: '#/components/schemas/Pass' }
+        - type: object
+          required: [visitorName, company, hostName, visitStatus]
+          properties:
+            visitorName: { type: string }
+            company: { type: [string, 'null'] }
+            hostName: { type: [string, 'null'] }
+            visitStatus: { $ref: '#/components/schemas/VisitStatus' }
+    PassPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/PassListItem' } }
+        nextCursor: { type: [string, 'null'] }
+    PassCounts:
+      type: object
+      required: [all, active, used, expired, revoked]
+      properties:
+        all: { type: integer }
+        active: { type: integer }
+        used: { type: integer }
+        expired: { type: integer }
+        revoked: { type: integer }
+    PassDetail:
+      allOf:
+        - { $ref: '#/components/schemas/PassListItem' }
+        - type: object
+          required: [siteName, purpose, deliveredVia, issuedById, resendChannels, revokedReason, revokedByName]
+          properties:
+            siteName: { type: string }
+            purpose: { type: string }
+            deliveredVia: { oneOf: [{ $ref: '#/components/schemas/InviteChannel' }, { type: 'null' }] }
+            issuedById: { type: [string, 'null'] }
+            resendChannels: { type: array, items: { $ref: '#/components/schemas/InviteChannel' } }
+            revokedReason: { type: [string, 'null'] }
+            revokedByName: { type: [string, 'null'] }
+    CreateInviteInput:
+      type: object
+      required: [name, phone, purpose, expectedAt, channel]
+      properties:
+        name: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        company: { type: string }
+        purpose: { type: string }
+        expectedAt: { $ref: '#/components/schemas/DateTime' }
+        channel: { $ref: '#/components/schemas/InviteChannel' }
+        hostId: { type: string }
+    InviteResponse:
+      type: object
+      required: [visit, pass, deliveredVia]
+      properties:
+        visit: { $ref: '#/components/schemas/Visit' }
+        pass: { $ref: '#/components/schemas/Pass' }
+        deliveredVia: { $ref: '#/components/schemas/InviteChannel' }
+    RevokePassInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3 }
+    ResendPassInput:
+      type: object
+      required: [channel]
+      properties:
+        channel: { $ref: '#/components/schemas/InviteChannel' }
+    ResendPassResponse:
+      type: object
+      required: [pass, deliveredVia]
+      properties:
+        pass: { $ref: '#/components/schemas/PassDetail' }
+        deliveredVia: { $ref: '#/components/schemas/InviteChannel' }
+    ScanInput:
+      type: object
+      required: [token, siteId]
+      properties:
+        token: { type: string }
+        siteId: { type: [string, 'null'] }
+    LookupCodeInput:
+      type: object
+      required: [code, siteId]
+      properties:
+        code: { type: string }
+        siteId: { type: [string, 'null'] }
+    ScanResult:
+      type: object
+      required: [result, pass, visit, action, blockedBy]
+      properties:
+        result: { type: string, enum: [valid, expired, not_yet_valid, wrong_site, blocked, not_found, used] }
+        pass: { oneOf: [{ $ref: '#/components/schemas/Pass' }, { type: 'null' }] }
+        visit: { oneOf: [{ $ref: '#/components/schemas/Visit' }, { type: 'null' }] }
+        action: { type: [string, 'null'], enum: [check_in, check_out, null] }
+        blockedBy: { type: [string, 'null'], enum: [revoked, watchlist, null] }
+    GatePass:
+      type: object
+      required: [id, visitId, number, tokenHash, siteId, validFrom, validTo, status, visitStatus, visitorName, company, hostName, blocked]
+      properties:
+        id: { type: string }
+        visitId: { type: string }
+        number: { type: string }
+        tokenHash: { type: string }
+        siteId: { type: string }
+        validFrom: { $ref: '#/components/schemas/DateTime' }
+        validTo: { $ref: '#/components/schemas/DateTime' }
+        status: { $ref: '#/components/schemas/PassStatus' }
+        visitStatus: { $ref: '#/components/schemas/VisitStatus' }
+        visitorName: { type: string }
+        company: { type: [string, 'null'] }
+        hostName: { type: [string, 'null'] }
+        blocked: { type: boolean }
+    GateList:
+      type: object
+      required: [generatedAt, passes]
+      properties:
+        generatedAt: { $ref: '#/components/schemas/DateTime' }
+        passes: { type: array, items: { $ref: '#/components/schemas/GatePass' } }
+    PassKeys:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            type: object
+            required: [kid, alg, publicKey, createdAt, retiredAt]
+            properties:
+              kid: { type: string }
+              alg: { type: string, enum: [EdDSA] }
+              publicKey: { type: string, description: Raw 32-byte Ed25519 public key, base64url. }
+              createdAt: { $ref: '#/components/schemas/DateTime' }
+              retiredAt: { $ref: '#/components/schemas/NullableDateTime' }
+
+    # ----- Requests, alerts, devices -----
+    RequestStatus: { type: string, enum: [pending, approved, declined] }
+    VisitorRequest:
+      type: object
+      required: [id, visitId, visitorName, company, purpose, hostName, expectedAt, requestedAt, status, decidedByName, decidedAt, reason, passNumber]
+      properties:
+        id: { type: string }
+        visitId: { type: [string, 'null'] }
+        visitorName: { type: string }
+        company: { type: string }
+        purpose: { type: string }
+        hostName: { type: string }
+        expectedAt: { $ref: '#/components/schemas/DateTime' }
+        requestedAt: { $ref: '#/components/schemas/DateTime' }
+        status: { $ref: '#/components/schemas/RequestStatus' }
+        decidedByName: { type: [string, 'null'] }
+        decidedAt: { $ref: '#/components/schemas/NullableDateTime' }
+        reason: { type: [string, 'null'] }
+        passNumber: { type: [string, 'null'] }
+    RequestPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/VisitorRequest' } }
+        nextCursor: { type: [string, 'null'] }
+    RequestDecisionInput:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [approve, decline] }
+        reason: { type: string }
+    AlertType: { type: string, enum: [overstay, watchlist, mismatch, emergency, request, unreturned] }
+    Alert:
+      type: object
+      required: [id, type, targetId, target, title, body, at, readAt]
+      properties:
+        id: { type: string }
+        type: { $ref: '#/components/schemas/AlertType' }
+        targetId: { type: string }
+        target:
+          type: object
+          required: [type, id]
+          properties:
+            type: { type: string, enum: [visit, pass, equipment, emergency, requests, watchlist] }
+            id: { type: [string, 'null'] }
+        title: { type: string }
+        body: { type: string }
+        at: { $ref: '#/components/schemas/DateTime' }
+        readAt: { $ref: '#/components/schemas/NullableDateTime' }
+    AlertPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Alert' } }
+        nextCursor: { type: [string, 'null'] }
+    AlertCount:
+      type: object
+      required: [unread]
+      properties:
+        unread: { type: integer }
+    RegisterDeviceInput:
+      type: object
+      required: [token, platform]
+      properties:
+        token: { type: string }
+        platform: { type: string, enum: [ios, android, web] }
+
+    # ----- Watchlist and emergency -----
+    WatchlistReason: { type: string, enum: [banned, failed_id, safety, other] }
+    WatchlistEntry:
+      type: object
+      required: [id, name, idNumberMasked, reasonCode, note, reason, createdBy, createdByName, createdAt]
+      properties:
+        id: { type: string }
+        name: { type: [string, 'null'] }
+        idNumberMasked: { type: [string, 'null'] }
+        reasonCode: { $ref: '#/components/schemas/WatchlistReason' }
+        note: { type: [string, 'null'] }
+        reason: { type: string }
+        createdBy: { type: string }
+        createdByName: { type: string }
+        createdAt: { $ref: '#/components/schemas/DateTime' }
+    WatchlistPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/WatchlistEntry' } }
+        nextCursor: { type: [string, 'null'] }
+    AddWatchlistInput:
+      type: object
+      required: [reason]
+      properties:
+        name: { type: string }
+        idNumber: { type: string }
+        reason: { $ref: '#/components/schemas/WatchlistReason' }
+        note: { type: string }
+    RollCallEntry:
+      type: object
+      required: [visitId, name, company, hostName, safe, markedByName, markedAt]
+      properties:
+        visitId: { type: string }
+        name: { type: string }
+        company: { type: string }
+        hostName: { type: [string, 'null'] }
+        safe: { type: boolean }
+        markedByName: { type: [string, 'null'] }
+        markedAt: { $ref: '#/components/schemas/NullableDateTime' }
+    RollCall:
+      type: object
+      required: [eventId, startedAt, startedByName, endedAt, entries, syncedAt]
+      properties:
+        eventId: { type: string }
+        startedAt: { $ref: '#/components/schemas/DateTime' }
+        startedByName: { type: string }
+        endedAt: { $ref: '#/components/schemas/NullableDateTime' }
+        entries: { type: array, items: { $ref: '#/components/schemas/RollCallEntry' } }
+        syncedAt: { $ref: '#/components/schemas/DateTime' }
+    EmergencyStatus:
+      type: object
+      required: [active, eventId, startedAt, startedByName, accounted, total]
+      properties:
+        active: { type: boolean }
+        eventId: { type: [string, 'null'] }
+        startedAt: { $ref: '#/components/schemas/NullableDateTime' }
+        startedByName: { type: [string, 'null'] }
+        accounted: { type: integer }
+        total: { type: integer }
+    MarkSafeInput:
+      type: object
+      required: [visitId, safe]
+      properties:
+        visitId: { type: string }
+        safe: { type: boolean }
+        eventId: { type: string }
+        at: { $ref: '#/components/schemas/DateTime' }
+    EmergencySummary:
+      allOf:
+        - { $ref: '#/components/schemas/RollCall' }
+        - type: object
+          required: [endedAt, endedByName, durationMinutes, accounted, total, notAccounted]
+          properties:
+            endedAt: { $ref: '#/components/schemas/DateTime' }
+            endedByName: { type: string }
+            durationMinutes: { type: integer }
+            accounted: { type: integer }
+            total: { type: integer }
+            notAccounted: { type: array, items: { $ref: '#/components/schemas/RollCallEntry' } }
+
+    # ----- Equipment -----
+    EquipmentStatus: { type: string, enum: [out_on_site, verified, issue] }
+    EquipmentTab: { type: string, enum: [out, verified, issues] }
+    EquipmentDirection: { type: string, enum: [in, out] }
+    EquipmentItem:
+      type: object
+      required: [id, name, qtyExpected, qtyReturned]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        qtyExpected: { type: integer }
+        qtyReturned: { type: [integer, 'null'] }
+    EquipmentReturn:
+      type: object
+      required: [at, byName, driverName, counts, vehicleChecks, photoKey, note, partial, syncedAt]
+      properties:
+        at: { $ref: '#/components/schemas/DateTime' }
+        byName: { type: string }
+        driverName: { type: [string, 'null'] }
+        counts:
+          type: array
+          items:
+            type: object
+            required: [itemId, qty]
+            properties: { itemId: { type: string }, qty: { type: integer } }
+        vehicleChecks: { type: array, items: { type: boolean }, minItems: 3, maxItems: 3 }
+        photoKey: { type: [string, 'null'] }
+        note: { type: [string, 'null'] }
+        partial: { type: boolean }
+        syncedAt: { $ref: '#/components/schemas/NullableDateTime' }
+    EquipmentPass:
+      type: object
+      required: [id, orgId, visitId, visitName, number, qrToken, driverName, driverIdMasked, phone, plate, vehicleType, people, helper, purpose, scenario, direction, status, items, entryPhotoKeys, returnPhotoKey, note, createdAt, createdByName, closedAt, returns, endOfDayFlaggedAt, syncedAt]
+      properties:
+        id: { type: string }
+        orgId: { type: string }
+        visitId: { type: [string, 'null'] }
+        visitName: { type: [string, 'null'] }
+        number: { type: string }
+        qrToken: { type: string }
+        driverName: { type: string }
+        driverIdMasked: { type: string }
+        phone: { type: string }
+        plate: { type: string }
+        vehicleType: { type: string }
+        people: { type: integer }
+        helper: { type: [string, 'null'] }
+        purpose: { type: string }
+        scenario: { type: [string, 'null'] }
+        direction: { $ref: '#/components/schemas/EquipmentDirection' }
+        status: { $ref: '#/components/schemas/EquipmentStatus' }
+        items: { type: array, items: { $ref: '#/components/schemas/EquipmentItem' } }
+        entryPhotoKeys: { type: array, items: { type: string } }
+        returnPhotoKey: { type: [string, 'null'] }
+        note: { type: [string, 'null'] }
+        createdAt: { $ref: '#/components/schemas/DateTime' }
+        createdByName: { type: string }
+        closedAt: { $ref: '#/components/schemas/NullableDateTime' }
+        returns: { type: array, items: { $ref: '#/components/schemas/EquipmentReturn' } }
+        endOfDayFlaggedAt: { $ref: '#/components/schemas/NullableDateTime' }
+        syncedAt: { $ref: '#/components/schemas/NullableDateTime' }
+    EquipmentPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/EquipmentPass' } }
+        nextCursor: { type: [string, 'null'] }
+    EquipmentCounts:
+      type: object
+      required: [out, verified, issues]
+      properties:
+        out: { type: integer }
+        verified: { type: integer }
+        issues: { type: integer }
+    CreateEquipmentInput:
+      type: object
+      required: [driverName, driverCnic, phone, plate, vehicleType, people, purpose, direction, items]
+      properties:
+        visitId: { type: string }
+        driverName: { type: string }
+        driverCnic: { type: string }
+        phone: { type: string }
+        plate: { type: string }
+        vehicleType: { type: string }
+        people: { type: integer, minimum: 1, maximum: 20 }
+        helper: { type: string }
+        purpose: { type: string }
+        scenario: { type: string }
+        direction: { $ref: '#/components/schemas/EquipmentDirection' }
+        items:
+          type: array
+          items:
+            type: object
+            required: [name, qty]
+            properties: { name: { type: string }, qty: { type: integer, minimum: 1, maximum: 999 } }
+        entryPhotoKeys: { type: array, items: { type: string } }
+        at: { $ref: '#/components/schemas/DateTime' }
+    ReturnCheckInput:
+      type: object
+      required: [items, vehicleChecks]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [itemId, qtyReturned]
+            properties: { itemId: { type: string }, qtyReturned: { type: integer, minimum: 0 } }
+        vehicleChecks: { type: array, items: { type: boolean }, minItems: 3, maxItems: 3 }
+        returnPhotoKey: { type: string }
+        note: { type: string }
+        driverName: { type: string }
+        partial: { type: boolean }
+        at: { $ref: '#/components/schemas/DateTime' }
+    ReopenEquipmentInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string }
+
+    # ----- Reports, audit, files -----
+    ReportRange: { type: string, enum: [daily, weekly, monthly] }
+    ReportTotals:
+      type: object
+      required: [visitors, checkedIn, checkedOut, pending]
+      properties:
+        visitors: { type: integer }
+        checkedIn: { type: integer }
+        checkedOut: { type: integer }
+        pending: { type: integer }
+    Report:
+      type: object
+      required: [range, from, to, totals, previous, traffic]
+      properties:
+        range: { $ref: '#/components/schemas/ReportRange' }
+        from: { $ref: '#/components/schemas/DateTime' }
+        to: { $ref: '#/components/schemas/DateTime' }
+        totals: { $ref: '#/components/schemas/ReportTotals' }
+        previous: { $ref: '#/components/schemas/ReportTotals' }
+        traffic:
+          type: array
+          items:
+            type: object
+            required: [label, count]
+            properties: { label: { type: string }, count: { type: integer } }
+    AuditType: { type: string, enum: [id_access, passes, admin] }
+    AuditEntry:
+      type: object
+      required: [id, actorId, actorName, action, type, targetType, targetId, summary, at]
+      properties:
+        id: { type: string }
+        actorId: { type: string }
+        actorName: { type: string }
+        action: { type: string }
+        type: { $ref: '#/components/schemas/AuditType' }
+        targetType: { type: string }
+        targetId: { type: string }
+        summary: { type: string }
+        at: { $ref: '#/components/schemas/DateTime' }
+    AuditPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AuditEntry' } }
+        nextCursor: { type: [string, 'null'] }
+    ExportResponse:
+      type: object
+      required: [url, expiresIn]
+      properties:
+        url: { type: string }
+        expiresIn: { type: integer }
+    SignUploadInput:
+      type: object
+      required: [purpose, contentType]
+      properties:
+        purpose: { type: string, enum: [id_image, visitor_photo, equipment_entry, equipment_return, avatar] }
+        contentType: { type: string, enum: [image/jpeg, image/png] }
+    SignedUpload:
+      type: object
+      required: [key, uploadUrl, expiresIn]
+      properties:
+        key: { type: string }
+        uploadUrl: { type: string }
+        expiresIn: { type: integer }
+    SignedFile:
+      type: object
+      required: [url, expiresIn]
+      properties:
+        url: { type: string }
+        expiresIn: { type: integer }

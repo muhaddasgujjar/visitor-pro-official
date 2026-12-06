@@ -1,0 +1,90 @@
+# VisitorPro backend
+
+NestJS 11 API for the VisitorPro mobile app. The rules it keeps are in
+[`../docs/backend-contract.md`](../docs/backend-contract.md); every route is in
+[`../docs/openapi.yaml`](../docs/openapi.yaml), served at `/v1/openapi.json`.
+
+Milestone **B1** is built: health, OpenAPI, auth, `/me`, organizations, members, join requests and
+settings. Later routes answer 404 `not_found` until their milestone (see `x-milestone` in the spec).
+
+## Run everything in Docker
+
+```sh
+cd visitorpro-design/backend
+docker compose up -d --build      # postgres, redis, s3 (SeaweedFS), db-init (setup + migrate + seed), api
+curl http://localhost:3000/v1/health
+```
+
+`db-init` creates the roles and database, applies the migrations and loads the seed, then exits.
+To start again from an empty database: `docker compose down -v && docker compose up -d --build`.
+
+## Run the API on the host (for development)
+
+```sh
+docker compose up -d postgres redis
+cp .env.example .env
+npm ci
+npm run db:reset                  # roles + database (dropped first), migrations, seed
+npm run dev                       # http://localhost:3000/v1, restarts on change
+```
+
+## Checks
+
+```sh
+npm run lint
+npm run typecheck
+npm test                          # needs postgres and redis from docker compose; makes its own visitorpro_test database
+npm run build
+```
+
+CI runs the same steps (`.github/workflows/backend-ci.yml`) and builds the Docker image.
+
+## Seed accounts
+
+Password for all of them: `visitorpro`.
+
+| Username | Crescent Tech Park (`CTP-4821`) | Lakeview Hotel (`LVH-1180`) |
+| --- | --- | --- |
+| sara.qureshi | admin | staff (Back Office) |
+| hamza.ali | staff (Main Gate) | |
+| maryam.noor | staff (Main Gate) | |
+| imran.shah | guard (Main Gate) | admin |
+| kamran.butt | guard (Gate 2) | |
+| zoya.rehman | staff, access off (log-in answers `member_disabled`) | |
+| ali.raza | no organization (to try create or join) | |
+
+Emails are the username without the dot at `example.com` (for example `hamzaali@example.com`).
+Mail is printed to the API log (`MAIL_TRANSPORT=console`), so password-reset links show up in
+`docker compose logs api`.
+
+## Point the mobile app at this API
+
+The app reads `EXPO_PUBLIC_API_URL` when Metro starts. Development builds allow `http://`;
+certificate pinning only turns on when `API_CERT_PINS` is set, and production builds refuse
+anything but `https://`.
+
+1. Start the API (`docker compose up -d --build`) and check `curl http://localhost:3000/v1/health`.
+2. In `visitorpro-design/mobile`, set the URL for where the app runs:
+   - **Android emulator:** `EXPO_PUBLIC_API_URL=http://10.0.2.2:3000/v1` (10.0.2.2 is the host
+     machine as seen from the emulator).
+   - **iOS simulator:** `EXPO_PUBLIC_API_URL=http://localhost:3000/v1`.
+   - **Real phone on the same Wi-Fi:** `EXPO_PUBLIC_API_URL=http://<your computer's LAN IP>:3000/v1`.
+     Find the IP with `ipconfig` (Windows, "IPv4 Address" of the Wi-Fi adapter) or
+     `ipconfig getifaddr en0` (macOS). Allow port 3000 through the firewall; on Windows, in an
+     administrator PowerShell:
+     `New-NetFirewallRule -DisplayName "VisitorPro API" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Private`
+   Put the line in `mobile/.env.local` (not committed), or set it in the shell before starting.
+3. Restart Metro with a clean cache so the new value is picked up: `npx expo start -c`.
+4. Sign in as `sara.qureshi` / `visitorpro`. Screens whose routes come in later milestones (visits,
+   passes, requests, …) answer 404 until then.
+
+## Layout
+
+- `src/` — the API: `auth`, `me`, `orgs`, `members`, `settings`, `health`; `context` (request
+  transaction, tenant and permission checks, idempotency, error format); `common`; `db`; `config`.
+- `db/migrations/` — hand-written SQL: tables, row-level security, grants, `SECURITY DEFINER`
+  functions. The API connects as `vp_app` (no superuser, no `BYPASSRLS`); migrations and the seed
+  run as `vp_owner`.
+- `scripts/` — database setup, migrate, seed.
+- `test/` — tenancy (API and SQL), audit append-only, auth, idempotency, organizations and members,
+  permission map, contract test against `openapi.yaml`, unit tests.

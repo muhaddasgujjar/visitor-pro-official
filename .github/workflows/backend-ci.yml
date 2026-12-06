@@ -1,0 +1,88 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'visitorpro-design/backend/**'
+      - 'visitorpro-design/docs/openapi.yaml'
+      - 'visitorpro-design/mobile/src/lib/permissions.ts'
+      - '.github/workflows/backend-ci.yml'
+  pull_request:
+    paths:
+      - 'visitorpro-design/backend/**'
+      - 'visitorpro-design/docs/openapi.yaml'
+      - 'visitorpro-design/mobile/src/lib/permissions.ts'
+      - '.github/workflows/backend-ci.yml'
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, type-check and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: visitorpro-design/backend
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-retries 30
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-retries 30
+    # The tests make their own database (visitorpro_test) and roles; these are the defaults in test/env.ts.
+    env:
+      DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+      DATABASE_OWNER_URL: postgres://vp_owner:vp_owner_ci@localhost:5432/visitorpro_test
+      DATABASE_URL: postgres://vp_app:vp_app_ci@localhost:5432/visitorpro_test
+      REDIS_URL: redis://localhost:6379/15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: visitorpro-design/backend/package-lock.json
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test -- --ci
+
+      - name: Build
+        run: npm run build
+
+  image:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the API image
+        working-directory: visitorpro-design/backend
+        run: docker buildx build --build-context docs=../docs --target runtime -t visitorpro-api:ci .

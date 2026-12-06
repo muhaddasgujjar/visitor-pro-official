@@ -1,0 +1,85 @@
+/**
+ * Contract test: every B1 route in docs/openapi.yaml is served and answers as the contract says
+ * (every call goes through assertContract), and the server serves no route the contract lacks.
+ */
+import { randomUUID } from 'node:crypto';
+
+import request from 'supertest';
+import { parse as parseYaml } from 'yaml';
+import { readFileSync } from 'node:fs';
+
+import { openapiDocument, openapiPath } from '../src/health/health.controller';
+import { freshOrg, newAccount, startApp, touched, type TestApp } from './helpers';
+
+type Spec = { paths: Record<string, Record<string, { 'x-milestone'?: string }>> };
+const spec = openapiDocument() as Spec;
+const IMPLEMENTED = ['B1'];
+const implementedOps = Object.entries(spec.paths).flatMap(([path, ops]) =>
+  Object.entries(ops)
+    .filter(([, op]) => typeof op === 'object' && op && IMPLEMENTED.includes(op['x-milestone'] ?? ''))
+    .map(([method]) => `${method.toUpperCase()} ${path}`),
+);
+
+let t: TestApp;
+beforeAll(async () => {
+  t = await startApp();
+});
+afterAll(() => t.close());
+
+it('serves the contract at /v1/openapi.json', async () => {
+  const res = await t.call('GET', '/openapi.json');
+  expect(res.body).toEqual(parseYaml(readFileSync(openapiPath(), 'utf8')));
+});
+
+it('serves exactly the implemented routes of the contract', () => {
+  const router = (t.app.getHttpAdapter().getInstance() as { router: { stack: { route?: { path: string; methods: Record<string, boolean> } }[] } }).router;
+  const served = router.stack
+    // Nest adds a catch-all for its 404 answer.
+    .filter((l) => l.route && !l.route.path.includes('*'))
+    .flatMap((l) => Object.keys(l.route!.methods).map((m) => `${m.toUpperCase()} ${l.route!.path.replace(/^\/v1/, '').replace(/:(\w+)/g, '{$1}')}`));
+  expect(new Set(served)).toEqual(new Set(implementedOps));
+});
+
+it('answers every implemented route as the contract says', async () => {
+  const o = await freshOrg(t);
+  const admin = { token: o.admin.token, org: o.orgId };
+  const joiner = await newAccount(t);
+  await t.call('GET', '/health');
+  await t.call('GET', '/me', { token: joiner.token });
+  await t.call('PATCH', '/me', { token: joiner.token, body: { title: 'Visitor desk' } });
+  await t.call('GET', '/orgs/mine', { token: o.admin.token });
+  await t.call('PATCH', `/orgs/${o.orgId}`, { ...admin, body: { size: '11-50' } });
+  const code = await t.call('POST', `/orgs/${o.orgId}/code`, admin);
+  const jr = await t.call('POST', '/orgs/join', { token: joiner.token, body: { code: code.body.code } });
+  await t.call('GET', '/orgs/join', { token: joiner.token });
+  await t.call('GET', '/join-requests', admin);
+  await t.call('POST', `/join-requests/${jr.body.id}/decision`, { ...admin, body: { decision: 'approve' } });
+  await t.call('GET', '/members', admin);
+  await t.call('GET', '/members/lookup', { ...admin, query: { username: joiner.username } });
+  const extra = await newAccount(t);
+  await t.call('POST', '/members', { ...admin, body: { username: extra.username, role: 'guard' } });
+  await t.call('PATCH', `/members/${extra.id}`, { ...admin, body: { role: 'staff' } });
+  await t.call('DELETE', `/members/${extra.id}`, admin);
+  await t.call('GET', '/settings', admin);
+  await t.call('PATCH', '/settings', { ...admin, body: { capacity: 12 } });
+  const signed = await t.call('POST', '/auth/login', { body: { username: joiner.username, password: 'password123' } });
+  const refreshed = await t.call('POST', '/auth/refresh', { body: { refreshToken: signed.body.tokens.refreshToken } });
+  await t.call('POST', '/auth/change-password', { token: refreshed.body.accessToken, body: { currentPassword: 'password123', newPassword: 'password456' } });
+  await t.call('POST', '/auth/logout', { token: refreshed.body.accessToken, body: { refreshToken: refreshed.body.refreshToken } });
+  await t.call('POST', '/auth/password/forgot', { body: { email: `${joiner.username}@example.com` } });
+  const token = /token=([\w-]+)/.exec(t.mailer.outbox.at(-1)!.text)![1]!;
+  await t.call('POST', '/auth/password/reset', { body: { token, newPassword: 'password789' } });
+  expect([...touched].sort()).toEqual(expect.arrayContaining([...implementedOps].sort()));
+});
+
+it('answers unknown routes, routes of later milestones and bad JSON with {code, message}', async () => {
+  const server = t.app.getHttpServer();
+  const unknown = await request(server).get('/v1/nothing-here');
+  expect([unknown.status, unknown.body]).toEqual([404, { code: 'not_found', message: 'Not found' }]);
+  const later = await request(server).get('/v1/visits').set('Authorization', `Bearer ${(await t.signIn('sara.qureshi')).tokens.accessToken}`);
+  expect([later.status, later.body.code]).toEqual([404, 'not_found']);
+  const badJson = await request(server).post('/v1/auth/login').set('Content-Type', 'application/json').set('Idempotency-Key', randomUUID()).send('{"username":');
+  expect([badJson.status, badJson.body.code]).toEqual([400, 'validation']);
+  expect(unknown.headers['x-powered-by']).toBeUndefined();
+  expect(unknown.headers['cache-control']).toBe('no-store');
+});
