@@ -102,6 +102,13 @@ export type JoinRequest = {
   createdAt: ISODateTime;
 };
 export type JoinDecisionInput = { decision: 'approve' | 'decline'; role?: Role };
+/**
+ * Milestone 7: GET /members/lookup?username= (admin). Finds a VisitorPro account to add to the team;
+ * `member` says whether they already belong to this organization. 404 not_found when no account has it.
+ */
+export type MemberLookup = { username: string; name: string; member: boolean };
+/** Milestone 7: POST /orgs/:id/code (admin) makes a new join code; the old one stops working. */
+export type JoinCodeResponse = { code: string };
 
 // ---------- Visitors and visits ----------
 export type IdType = 'cnic' | 'passport' | 'licence';
@@ -240,7 +247,23 @@ export type ListPassesQuery = PageQuery & { status?: PassStatusFilter; q?: strin
 export type PassListItem = Pass & { visitorName: string; company: string | null; hostName: string | null; visitStatus: VisitStatus };
 export type PassCounts = Record<PassStatusFilter, number>;
 /** GET /passes/:id */
-export type PassDetail = PassListItem & { siteName: string; purpose: string; deliveredVia: InviteChannel | null };
+export type PassDetail = PassListItem & {
+  siteName: string;
+  purpose: string;
+  deliveredVia: InviteChannel | null;
+  /** Milestone 7: the member who issued the pass (registered the walk-in or sent the invite). Staff may revoke only their own. */
+  issuedById: string | null;
+  /** Milestone 7: channels the invite can be resent by (email only when the visitor gave an address). */
+  resendChannels: InviteChannel[];
+  /** Milestone 7: why the pass was revoked, and by whom; null unless revoked. */
+  revokedReason: string | null;
+  revokedByName: string | null;
+};
+/** Milestone 7: POST /passes/:id/revoke. A reason is required (400 validation); only an active pass can be revoked (409 conflict). */
+export type RevokePassInput = { reason: string };
+/** Milestone 7: POST /passes/:id/resend, by the same channel or another. Returns the pass and how it was delivered (WhatsApp may fall back to SMS). */
+export type ResendPassInput = { channel: InviteChannel };
+export type ResendPassResponse = { pass: PassDetail; deliveredVia: InviteChannel };
 
 /**
  * Scan results (FR-12). `not_yet_valid`: more than the early-arrival grace before the window opens.
@@ -459,9 +482,18 @@ export type EmergencySummary = RollCall & { endedAt: ISODateTime; endedByName: s
 
 // ---------- Reports, audit, files, settings ----------
 export type ReportRange = 'daily' | 'weekly' | 'monthly';
+export type ReportTotals = { visitors: number; checkedIn: number; checkedOut: number; pending: number };
+/**
+ * GET /reports. Daily: today by two-hour slot; weekly: the last 7 days by day; monthly: the last 30
+ * days by week. Milestone 7: `previous` holds the same totals for the period before, for the change
+ * shown on each tile; `from` and `to` bound the period.
+ */
 export type Report = {
   range: ReportRange;
-  totals: { visitors: number; checkedIn: number; checkedOut: number; pending: number };
+  from: ISODateTime;
+  to: ISODateTime;
+  totals: ReportTotals;
+  previous: ReportTotals;
   traffic: { label: string; count: number }[];
 };
 export type AuditType = 'id_access' | 'passes' | 'admin';

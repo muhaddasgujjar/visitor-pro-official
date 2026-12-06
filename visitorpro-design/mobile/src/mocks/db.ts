@@ -25,6 +25,8 @@ export type DbVisit = S.Visit & {
   outSyncedAt?: string | null;
   /** Set once the overstay alert was raised, so it is raised only once. */
   overstayAlertedAt?: string | null;
+  /** The visitor's email from a pre-booking, for an invite resent by email. Never returned. */
+  email?: string | null;
 };
 export type DbWatch = Omit<S.WatchlistEntry, 'createdByName'> & { orgId: string; idNumberFull: string | null };
 export type DbRequest = Omit<S.VisitorRequest, 'decidedByName'> & {
@@ -69,6 +71,9 @@ export type DbPass = S.Pass & {
   oneTimeCode: string;
   /** How the invite reached the visitor; null for walk-ins. */
   deliveredVia?: S.InviteChannel | null;
+  /** Milestone 7: why and by whom the pass was revoked. */
+  revokedReason?: string | null;
+  revokedBy?: string | null;
 };
 
 export type Db = {

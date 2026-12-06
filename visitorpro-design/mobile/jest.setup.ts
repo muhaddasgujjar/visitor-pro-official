@@ -27,3 +27,5 @@ jest.mock('expo-sqlite', () => jest.requireActual('./test/sqliteMock'));
 jest.mock('expo-notifications', () => jest.requireActual('./test/notificationsMock').notificationsMock);
 jest.mock('expo-device', () => ({ isDevice: true, osName: 'Android' }));
 jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(async () => true), shareAsync: jest.fn(async () => undefined) }));
+// Milestone 7: copying the join code.
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));

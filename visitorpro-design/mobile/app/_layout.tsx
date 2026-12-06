@@ -96,6 +96,8 @@ export default function RootLayout() {
                 <Stack.Screen name="equipment/return/[id]" />
                 <Stack.Screen name="tools" />
                 <Stack.Screen name="organization" />
+                <Stack.Screen name="audit" />
+                <Stack.Screen name="settings" />
               </Stack.Protected>
               <Stack.Screen name="gallery" />
             </Stack>

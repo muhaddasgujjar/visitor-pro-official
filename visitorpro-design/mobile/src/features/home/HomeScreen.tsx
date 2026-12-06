@@ -35,8 +35,27 @@ const QUICK_ACTIONS: Record<string, QuickAction> = {
   passes: { key: 'passes', label: 'home.action.passes', icon: 'ticket', requires: 'visitor.register', href: '/passes' },
   equipment: { key: 'equipment', label: 'home.action.equipment', icon: 'truck', requires: 'equipment.create', href: '/equipment/new' },
   verify: { key: 'verify', label: 'home.action.verify', icon: 'check', requires: 'equipment.verify', href: { pathname: '/equipment', params: { tab: 'out' } } },
-  team: { key: 'team', label: 'home.action.team', icon: 'shield', requires: 'members.manage', href: null },
+  team: { key: 'team', label: 'home.action.team', icon: 'shield', requires: 'members.manage', href: '/team' },
 };
+
+/**
+ * The canvas admin home "Manage" grid. Each tile needs its own permission (rule 5); the grid is for
+ * roles that manage the organization's members.
+ */
+const MANAGE: QuickAction[] = [
+  { key: 'team', label: 'home.manage.team', icon: 'shield', requires: 'members.manage', href: '/team' },
+  { key: 'reports', label: 'home.manage.reports', icon: 'chart', requires: 'reports.view', href: '/reports' },
+  { key: 'requests', label: 'home.manage.requests', icon: 'user', requires: 'request.decide', href: '/requests' },
+  { key: 'watchlist', label: 'home.manage.watchlist', icon: 'eyeOff', requires: 'watchlist.edit', href: '/watchlist' },
+  { key: 'audit', label: 'home.manage.audit', icon: 'list', requires: 'audit.read', href: '/audit' },
+  { key: 'emergency', label: 'home.manage.emergency', icon: 'siren', requires: 'emergency.start', href: '/emergency' },
+  { key: 'organization', label: 'home.manage.organization', icon: 'building', requires: 'org.manage', href: '/organization' },
+  { key: 'settings', label: 'home.manage.settings', icon: 'key', requires: 'org.manage', href: '/settings' },
+];
+
+export function manageTilesFor(role: Role): QuickAction[] {
+  return can(role, 'members.manage') ? MANAGE.filter((a) => can(role, a.requires)) : [];
+}
 
 /**
  * Tile order per work layout (the same desk and gate layouts as the tab bar). Desk: the canvas staff
@@ -119,6 +138,7 @@ export function HomeScreen() {
             </View>
 
             {can(role, 'reports.view') ? <Overview summary={s} /> : null}
+            <Manage role={role} />
 
             <Card tone="primary" testID="home-tools" onPress={() => router.push('/tools')}>
               <View style={styles.rowCenter}>
@@ -265,7 +285,50 @@ function Overview({ summary: s }: { summary: VisitSummary }) {
   );
 }
 
+function Manage({ role }: { role: Role }) {
+  const tiles = manageTilesFor(role);
+  if (tiles.length === 0) return null;
+  return (
+    <View style={styles.gap} testID="home-manage">
+      <Text variant="headline">{t('home.manage')}</Text>
+      <View style={styles.manage}>
+        {tiles.map((a) => (
+          <Pressable
+            key={a.key}
+            accessibilityRole="button"
+            accessibilityLabel={t(a.label)}
+            onPress={() => a.href && router.push(a.href)}
+            style={({ pressed }) => [styles.manageTile, pressed && styles.pressed]}
+            testID={`home-manage-${a.key}`}
+          >
+            <View style={styles.actionIcon}>
+              <Icon name={a.icon} size={20} color="primaryDark" />
+            </View>
+            <Text variant="micro" align="center" numberOfLines={2}>
+              {t(a.label)}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  manage: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  manageTile: {
+    flexBasis: '22%',
+    flexGrow: 1,
+    alignItems: 'center',
+    gap: spacing.xs,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.cardLarge,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xxs,
+    minHeight: 88,
+  },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   live: { backgroundColor: colors.primary, borderRadius: radius.cardLarge, padding: spacing.xl, gap: spacing.sm },

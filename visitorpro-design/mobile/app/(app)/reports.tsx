@@ -1,5 +1,5 @@
-import { TabPlaceholder } from '@/features/navigation/TabPlaceholder';
+import { ReportsScreen } from '@/features/reports/ReportsScreen';
 
 export default function ReportsTab() {
-  return <TabPlaceholder tab="reports" />;
+  return <ReportsScreen />;
 }

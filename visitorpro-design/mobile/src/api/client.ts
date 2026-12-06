@@ -122,9 +122,11 @@ export function createApiClient(options: ApiClientOptions) {
       update: (orgId: string, input: S.UpdateOrgInput) => patch<S.Organization>(`/orgs/${id(orgId)}`, input),
       join: (input: S.JoinOrgInput) => post<S.JoinRequest>('/orgs/join', input, { org: false }),
       myJoinRequests: () => get<S.JoinRequest[]>('/orgs/join', undefined, { org: false }),
+      newJoinCode: (orgId: string, opts?: RequestOptions) => post<S.JoinCodeResponse>(`/orgs/${id(orgId)}/code`, undefined, opts),
     },
     members: {
       list: (q?: S.PageQuery) => get<S.Page<S.Member>>('/members', q),
+      lookup: (username: string) => get<S.MemberLookup>('/members/lookup', { username }),
       add: (input: S.AddMemberInput) => post<S.Member>('/members', input),
       update: (userId: string, input: S.UpdateMemberInput) => patch<S.Member>(`/members/${id(userId)}`, input),
       remove: (userId: string) => del<void>(`/members/${id(userId)}`),
@@ -156,6 +158,8 @@ export function createApiClient(options: ApiClientOptions) {
       gateList: () => get<S.GateList>('/passes/gate-list'),
       scan: (input: S.ScanInput, opts?: RequestOptions) => post<S.ScanResult>('/passes/scan', input, opts),
       lookupCode: (input: S.LookupCodeInput, opts?: RequestOptions) => post<S.ScanResult>('/passes/lookup-code', input, opts),
+      revoke: (passId: string, input: S.RevokePassInput, opts?: RequestOptions) => post<S.PassDetail>(`/passes/${id(passId)}/revoke`, input, opts),
+      resend: (passId: string, input: S.ResendPassInput, opts?: RequestOptions) => post<S.ResendPassResponse>(`/passes/${id(passId)}/resend`, input, opts),
     },
     requests: {
       list: (q?: S.PageQuery) => get<S.Page<S.VisitorRequest>>('/requests', q),

@@ -12,13 +12,15 @@ import { actions, can, grantFor, type Action } from '@/lib/permissions';
 import { useActiveOrg, useSessionStore } from '@/store/session';
 import { colors, spacing, touchTarget } from '@/theme';
 
-type SecurityLink = { key: string; label: TranslationKey; icon: IconName; requires: Action; href: '/requests' | '/watchlist' | '/emergency' | '/organization' | '/equipment' };
+type SecurityLink = { key: string; label: TranslationKey; icon: IconName; requires: Action; href: '/requests' | '/watchlist' | '/emergency' | '/organization' | '/equipment' | '/audit' | '/settings' };
 const SECURITY_LINKS: SecurityLink[] = [
   { key: 'requests', label: 'profile.requests', icon: 'mail', requires: 'request.decide', href: '/requests' },
   { key: 'watchlist', label: 'profile.watchlist', icon: 'shield', requires: 'watchlist.edit', href: '/watchlist' },
   { key: 'emergency', label: 'profile.emergency', icon: 'siren', requires: 'emergency.start', href: '/emergency' },
   { key: 'equipment', label: 'profile.equipment', icon: 'truck', requires: 'equipment.create', href: '/equipment' },
   { key: 'organization', label: 'profile.organization', icon: 'building', requires: 'org.manage', href: '/organization' },
+  { key: 'settings', label: 'profile.settings', icon: 'key', requires: 'org.manage', href: '/settings' },
+  { key: 'audit', label: 'profile.audit', icon: 'list', requires: 'audit.read', href: '/audit' },
 ];
 
 export function ProfileScreen() {
@@ -40,7 +42,7 @@ export function ProfileScreen() {
     ? actions.flatMap((a) => {
         const grant = grantFor(org.role, a);
         if (grant === 'none') return [];
-        return [t((grant === 'own' && a === 'id.view' ? 'action.id.view.own' : `action.${a}`) as TranslationKey)];
+        return [t((grant === 'own' ? `action.${a}.own` : `action.${a}`) as TranslationKey)];
       })
     : [];
 

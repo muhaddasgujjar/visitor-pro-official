@@ -3,7 +3,7 @@ import { fireEvent, screen, within } from '@testing-library/react-native';
 import { roles } from '@/lib/permissions';
 
 import { signedInDevice, startApp } from '../../../../test/app';
-import { quickActionsFor } from '../HomeScreen';
+import { manageTilesFor, quickActionsFor } from '../HomeScreen';
 
 const actionKeys = () => within(screen.getByTestId('home-actions')).getAllByRole('button').map((b) => b.props.testID as string);
 
@@ -68,5 +68,31 @@ describe('home per role', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     await fireEvent.press(await screen.findByTestId('home-tools'));
     expect(await screen.findByTestId('tools-screen-office')).toBeOnTheScreen();
+  });
+});
+
+describe('home manage grid (Milestone 7)', () => {
+  it('admins get the eight canvas tiles, each opening its screen', async () => {
+    expect(manageTilesFor('admin').map((a) => a.key)).toEqual(['team', 'reports', 'requests', 'watchlist', 'audit', 'emergency', 'organization', 'settings']);
+    await signedInDevice('sara.qureshi');
+    await startApp('/home');
+    await fireEvent.press(await screen.findByTestId('home-manage-team'));
+    expect(await screen.findByTestId('team-screen')).toBeOnTheScreen();
+  });
+
+  it('staff and guards have no manage grid', async () => {
+    expect(manageTilesFor('staff')).toEqual([]);
+    expect(manageTilesFor('guard')).toEqual([]);
+    await signedInDevice('hamza.ali');
+    await startApp('/home');
+    await screen.findByTestId('home-actions');
+    expect(screen.queryByTestId('home-manage')).toBeNull();
+  });
+
+  it('Profile links the admin to workspace settings and the audit log', async () => {
+    await signedInDevice('sara.qureshi');
+    await startApp('/profile');
+    await fireEvent.press(await screen.findByTestId('profile-settings'));
+    expect(await screen.findByTestId('settings-screen')).toBeOnTheScreen();
   });
 });

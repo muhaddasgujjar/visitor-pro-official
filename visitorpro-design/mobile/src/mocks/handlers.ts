@@ -95,7 +95,7 @@ function toJoinRequest(j: (typeof db.current.joinRequests)[number]): S.JoinReque
 }
 
 function publicVisit(v: DbVisit): S.Visit {
-  const { idNumberFull: _omit, photoKey: _photo, idImageKey: _idImage, inSyncedAt: _in, outSyncedAt: _out, inGate: _ig, outGate: _og, ...rest } = v;
+  const { idNumberFull: _omit, photoKey: _photo, idImageKey: _idImage, inSyncedAt: _in, outSyncedAt: _out, inGate: _ig, outGate: _og, email: _email, ...rest } = v;
   return rest;
 }
 
@@ -366,6 +366,29 @@ function passItem(p: DbPass): S.PassListItem {
   return { ...publicPass(p), visitorName: v?.visitor.name ?? '', company: v?.visitor.company || null, hostName: v?.hostName ?? null, visitStatus: v?.status ?? 'expected' };
 }
 
+const CHANNEL_NAME: Record<S.InviteChannel, string> = { whatsapp: 'WhatsApp', sms: 'SMS', email: 'email' };
+
+/** Channels an invite can be resent by: the phone always, email when the visitor gave an address. */
+function resendChannels(v: DbVisit | undefined): S.InviteChannel[] {
+  if (!v || v.status !== 'expected') return [];
+  return v.email ? ['whatsapp', 'sms', 'email'] : ['whatsapp', 'sms'];
+}
+
+function passDetail(orgId: string, p: DbPass): S.PassDetail {
+  const v = db.current.visits.find((x) => x.id === p.visitId);
+  const active = effectiveStatus(p) === 'active';
+  return {
+    ...passItem(p),
+    siteName: siteName(orgId, p.siteId) ?? '',
+    purpose: v?.purpose ?? '',
+    deliveredVia: p.deliveredVia ?? null,
+    issuedById: v?.registeredById ?? null,
+    resendChannels: active ? resendChannels(v) : [],
+    revokedReason: p.status === 'revoked' ? (p.revokedReason ?? null) : null,
+    revokedByName: p.status === 'revoked' ? (db.current.users.find((u) => u.id === p.revokedBy)?.name ?? null) : null,
+  };
+}
+
 /**
  * The scan rules (FR-12, UC-07, UC-09), in order: unknown, blocked (revoked or watchlist), visit over,
  * visitor on site (valid, to check out), window ended, too early, other site, valid (to check in).
@@ -455,6 +478,56 @@ function passMatches(p: DbPass, filter: S.PassStatusFilter, q: string): boolean 
 
 const PASS_FILTERS: readonly S.PassStatusFilter[] = ['all', 'active', 'used', 'expired', 'revoked'];
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_MS = 24 * 3_600_000;
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+
+/**
+ * GET /reports. Daily: today so far, by two-hour slot, against yesterday. Weekly: the last 7 days by
+ * day, against the 7 before. Monthly: the last 30 days in 6-day blocks, against the 30 before.
+ */
+export function buildReport(orgId: string, range: S.ReportRange, now: Date): S.Report {
+  const today = startOfDay(now);
+  const days = range === 'daily' ? 1 : range === 'weekly' ? 7 : 30;
+  const from = today - (days - 1) * DAY_MS;
+  const to = range === 'daily' ? now.getTime() : today + DAY_MS;
+  const prevFrom = from - days * DAY_MS;
+  const vs = visitsFor(orgId);
+  const reqs = db.current.requests.filter((r) => r.orgId === orgId);
+  const within = (iso: string | null | undefined, a: number, b: number) => !!iso && Date.parse(iso) >= a && Date.parse(iso) < b;
+  const totals = (a: number, b: number): S.ReportTotals => ({
+    visitors: vs.filter((v) => v.status !== 'declined' && within(v.inAt ?? v.expectedAt, a, b)).length,
+    checkedIn: vs.filter((v) => within(v.inAt, a, b)).length,
+    checkedOut: vs.filter((v) => within(v.outAt, a, b)).length,
+    pending: reqs.filter((r) => r.status === 'pending' && within(r.requestedAt, a, b)).length,
+  });
+  const inTimes = vs.flatMap((v) => (v.inAt ? [Date.parse(v.inAt)] : []));
+  let traffic: S.Report['traffic'];
+  if (range === 'daily') {
+    traffic = ['8a', '10a', '12p', '2p', '4p', '6p', '8p', '10p'].map((label, i) => ({
+      label,
+      count: inTimes.filter((t) => t >= from && t < to && Math.floor((new Date(t).getHours() - 8) / 2) === i).length,
+    }));
+  } else {
+    const bucket = range === 'weekly' ? 1 : 6;
+    traffic = Array.from({ length: days / bucket }, (_, i) => {
+      const a = from + i * bucket * DAY_MS;
+      const d = new Date(a);
+      return { label: range === 'weekly' ? WEEKDAYS[d.getDay()]! : `${d.getDate()} ${MONTHS[d.getMonth()]}`, count: inTimes.filter((t) => t >= a && t < a + bucket * DAY_MS).length };
+    });
+  }
+  return {
+    range,
+    from: new Date(from).toISOString(),
+    to: new Date(to).toISOString(),
+    totals: totals(from, to),
+    // Daily compares with the whole of yesterday; the longer ranges with the same length before.
+    previous: totals(prevFrom, from),
+    traffic,
+  };
+}
+
 function countAdmins(orgId: string) {
   return db.current.memberships.filter((m) => m.orgId === orgId && m.role === 'admin' && m.active).length;
 }
@@ -493,7 +566,7 @@ export const handlers = [
       const b = await readBody<S.SignupInput>(request);
       const username = str(b.username).toLowerCase();
       const email = str(b.email).toLowerCase();
-      if (!/^[a-z0-9._]{3,30}$/.test(username) || !/^[^@s]+@[^@s]+.[^@s]+$/.test(email) || str(b.password).length < 8 || !str(b.name)) {
+      if (!/^[a-z0-9._]{3,30}$/.test(username) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || str(b.password).length < 8 || !str(b.name)) {
         return fail(400, 'validation', 'Username, email, name and a password of 8 or more characters are required');
       }
       if (db.current.users.some((u) => u.username === username)) return fail(409, 'username_taken', 'That username is taken');
@@ -652,6 +725,23 @@ export const handlers = [
     }),
   ),
 
+  // Milestone 7: a new join code; the old one stops working at once.
+  http.post(
+    url('/orgs/:id/code'),
+    orgRoute({ action: 'org.manage' }, ({ org, params, user }) => {
+      if (param(params, 'id') !== org.id) return fail(403, 'wrong_org', 'X-Org-Id does not match the organization');
+      const prefix = org.code.split('-')[0] ?? 'ORG';
+      let code = org.code;
+      while (code === org.code || db.current.orgs.some((o) => o.code === code)) {
+        db.current.seq += 1;
+        code = `${prefix}-${1000 + ((db.current.seq * 7919) % 9000)}`;
+      }
+      org.code = code;
+      audit(org.id, user, 'org.code', 'admin', 'org', org.id, `${firstName(user.name)} made a new join code`);
+      return json({ code } satisfies S.JoinCodeResponse);
+    }),
+  ),
+
   http.post(url('/orgs/join'), async ({ request }) => {
     const user = authenticate(request);
     if (user instanceof Response) return user;
@@ -672,6 +762,15 @@ export const handlers = [
   http.get(url('/members'), orgRoute({ action: 'members.manage' }, ({ org, url: u }) =>
     json(paginate(db.current.memberships.filter((m) => m.orgId === org.id).map(toMember), u)),
   )),
+
+  // Milestone 7: find an account by username before adding it (the canvas add-member sheet).
+  http.get(url('/members/lookup'), orgRoute({ action: 'members.manage' }, ({ org, url: u }) => {
+    const username = (u.searchParams.get('username') ?? '').trim().replace(/^@/, '').toLowerCase();
+    const target = db.current.users.find((x) => x.username === username);
+    if (!target) return fail(404, 'not_found', 'No account with that username');
+    const member = db.current.memberships.some((m) => m.orgId === org.id && m.userId === target.id);
+    return json({ username: target.username, name: target.name, member } satisfies S.MemberLookup);
+  })),
 
   http.post(url('/members'), orgRoute({ action: 'members.manage' }, ({ org, body, user }) => {
     const b = body as Partial<S.AddMemberInput>;
@@ -944,6 +1043,7 @@ export const handlers = [
       outAt: null,
       consentAt: null,
       passNumber: null,
+      email: email || null,
     };
     db.current.visits.unshift(visit);
     const dbPass = newPass(org.id, visit, visit.expectedAt!);
@@ -979,7 +1079,8 @@ export const handlers = [
       .filter((p) => p.orgId === org.id)
       .flatMap((p): S.GatePass[] => {
         const v = db.current.visits.find((x) => x.id === p.visitId);
-        if (!v || v.status === 'left' || v.status === 'declined') return [];
+        // A revoked pass drops off the list at the next sync (Milestone 7).
+        if (!v || v.status === 'left' || v.status === 'declined' || p.status === 'revoked') return [];
         return [{
           id: p.id,
           visitId: p.visitId,
@@ -1002,8 +1103,40 @@ export const handlers = [
   http.get(url('/passes/:id'), orgRoute({}, ({ org, params }) => {
     const p = db.current.passes.find((x) => x.id === param(params, 'id') && x.orgId === org.id);
     if (!p) return fail(404, 'not_found', 'Pass not found');
+    return json(passDetail(org.id, p));
+  })),
+
+  // Milestone 7: revoke (admin, the staff member who issued it, a guard) with a reason, and resend.
+  http.post(url('/passes/:id/revoke'), orgRoute({ action: 'pass.revoke' }, ({ org, params, body, user, role }) => {
+    const p = db.current.passes.find((x) => x.id === param(params, 'id') && x.orgId === org.id);
+    if (!p) return fail(404, 'not_found', 'Pass not found');
     const v = db.current.visits.find((x) => x.id === p.visitId);
-    return json({ ...passItem(p), siteName: siteName(org.id, p.siteId) ?? '', purpose: v?.purpose ?? '', deliveredVia: p.deliveredVia ?? null } satisfies S.PassDetail);
+    if (grantFor(role, 'pass.revoke') === 'own' && v?.registeredById !== user.id) return fail(403, 'forbidden', 'Staff can revoke only passes they issued');
+    const reason = str((body as Partial<S.RevokePassInput>).reason).trim();
+    if (reason.length < 3) return fail(400, 'validation', 'Write why the pass is revoked');
+    if (effectiveStatus(p) !== 'active') return fail(409, 'conflict', 'Only an active pass can be revoked');
+    p.status = 'revoked';
+    p.revokedReason = reason;
+    p.revokedBy = user.id;
+    audit(org.id, user, 'pass.revoke', 'passes', 'pass', p.id, `${firstName(user.name)} revoked pass ${p.number} of ${v?.visitor.name ?? 'a visitor'}: ${reason}`);
+    return json(passDetail(org.id, p));
+  })),
+
+  http.post(url('/passes/:id/resend'), orgRoute({ action: 'visitor.register' }, ({ org, params, body, user }) => {
+    const p = db.current.passes.find((x) => x.id === param(params, 'id') && x.orgId === org.id);
+    if (!p) return fail(404, 'not_found', 'Pass not found');
+    const v = db.current.visits.find((x) => x.id === p.visitId);
+    const channel = (body as Partial<S.ResendPassInput>).channel;
+    if (channel !== 'whatsapp' && channel !== 'sms' && channel !== 'email') return fail(400, 'validation', 'Channel must be whatsapp, sms or email');
+    if (!v || effectiveStatus(p) !== 'active' || v.status !== 'expected') return fail(409, 'conflict', 'Only a pass that has not been used can be sent again');
+    if (!resendChannels(v).includes(channel)) return fail(400, 'validation', 'There is no email address for this visitor');
+    const phone = v.visitor.phone.replace(/\s/g, '');
+    // UC-06: a failed WhatsApp delivery falls back to SMS (numbers ending 0000 simulate it).
+    const deliveredVia: S.InviteChannel = channel === 'whatsapp' && phone.endsWith('0000') ? 'sms' : channel;
+    p.deliveredVia = deliveredVia;
+    db.current.messages.push({ to: deliveredVia === 'email' ? v.email! : v.visitor.phone, channel: deliveredVia, text: `Your pass ${p.number} for ${org.name}, code ${p.oneTimeCode}.`, at: nowIso() });
+    audit(org.id, user, 'pass.resend', 'passes', 'pass', p.id, `${firstName(user.name)} resent pass ${p.number} to ${v.visitor.name} by ${CHANNEL_NAME[deliveredVia]}`);
+    return json({ pass: passDetail(org.id, p), deliveredVia } satisfies S.ResendPassResponse);
   })),
 
   http.post(url('/passes/scan'), orgRoute({ action: 'visit.checkInOut' }, (ctx) => {
@@ -1410,23 +1543,9 @@ export const handlers = [
 
   // ----- Reports -----
   http.get(url('/reports'), orgRoute({ action: 'reports.view' }, ({ org, url: u }) => {
-    const range = (u.searchParams.get('range') ?? 'daily') as S.ReportRange;
-    const vs = visitsFor(org.id);
-    const traffic = ['8a', '10a', '12p', '2p', '4p', '6p', '8p', '10p'].map((label, i) => ({
-      label,
-      count: vs.filter((v) => v.inAt && Math.floor((new Date(v.inAt).getHours() - 8) / 2) === i).length,
-    }));
-    const report: S.Report = {
-      range,
-      totals: {
-        visitors: vs.length,
-        checkedIn: vs.filter((v) => v.status === 'on_site' || v.status === 'overstay').length,
-        checkedOut: vs.filter((v) => v.status === 'left').length,
-        pending: db.current.requests.filter((r) => r.orgId === org.id && r.status === 'pending').length,
-      },
-      traffic,
-    };
-    return json(report);
+    const raw = u.searchParams.get('range');
+    const range: S.ReportRange = raw === 'weekly' || raw === 'monthly' ? raw : 'daily';
+    return json(buildReport(org.id, range, new Date()));
   })),
 
   http.get(url('/reports/export'), orgRoute({ action: 'reports.view' }, ({ url: u }) =>
@@ -1479,7 +1598,19 @@ export const handlers = [
     const b = body as Partial<S.Settings>;
     if (b.retentionDays !== undefined && ![30, 90, 180, 365].includes(b.retentionDays)) return fail(400, 'validation', 'Retention must be 30, 90, 180 or 365 days');
     const booleans = ['requireIdScan', 'requirePhoto', 'hostApproval', 'consent', 'overstayAlerts', 'watchlistScreening'] as const;
-    for (const k of booleans) if (typeof b[k] === 'boolean') current[k] = b[k];
+    const FLAG_NAME: Record<(typeof booleans)[number], string> = {
+      requireIdScan: 'Require ID scan',
+      requirePhoto: 'Require visitor photo',
+      hostApproval: 'Host approval',
+      consent: 'Privacy consent and NDA',
+      overstayAlerts: 'Overstay alerts',
+      watchlistScreening: 'Watchlist screening',
+    };
+    for (const k of booleans) {
+      if (typeof b[k] !== 'boolean' || b[k] === current[k]) continue;
+      current[k] = b[k];
+      audit(org.id, user, 'settings.policy', 'admin', 'org', org.id, `${firstName(user.name)} turned ${b[k] ? 'on' : 'off'} ${FLAG_NAME[k]}`);
+    }
     if (b.retentionDays !== undefined) {
       current.retentionDays = b.retentionDays;
       org.retentionDays = b.retentionDays;

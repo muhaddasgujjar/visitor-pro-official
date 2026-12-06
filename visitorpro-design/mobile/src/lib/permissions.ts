@@ -29,6 +29,7 @@ export const actions = [
   'emergency.mark',
   'emergency.end',
   'equipment.reopen',
+  'pass.revoke',
 ] as const;
 export type Action = (typeof actions)[number];
 
@@ -65,6 +66,9 @@ export const PERMISSIONS: Readonly<Record<Action, Readonly<Record<Role, Grant>>>
   'emergency.end': { admin: 'full', staff: 'none', guard: 'none' },
   // Re-open a closed equipment pass (Verified or Issue); always audited.
   'equipment.reopen': { admin: 'full', staff: 'none', guard: 'none' },
+  // Revoke a gate pass (Milestone 7): admin, the staff member who issued it, or a guard at the gate.
+  // A reason is required and every revoke is audited.
+  'pass.revoke': { admin: 'full', staff: 'own', guard: 'full' },
 };
 
 /** Actions whose every use must write an audit entry, whatever the role (PRD section 9). */

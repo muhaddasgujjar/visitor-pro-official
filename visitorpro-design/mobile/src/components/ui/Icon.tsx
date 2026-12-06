@@ -55,6 +55,8 @@ const icons = {
   truck: [<Path key="a" d="M5 16v-4l2-5h10l2 5v4M3 16h18v3H3zM7.5 12h9" />],
   list: [<Path key="a" d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />],
   minus: [<Path key="a" d="M5 12h14" />],
+  copy: [<Path key="a" d="M6 3h8l4 4v14H6z" />, <Path key="b" d="M14 3v4h4M9 12h6M9 16h6" />],
+  download: [<Path key="a" d="M12 4v11M7 11l5 5 5-5M5 20h14" />],
 } as const;
 
 export type IconName = keyof typeof icons;

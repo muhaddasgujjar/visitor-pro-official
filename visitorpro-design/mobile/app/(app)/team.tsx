@@ -1,5 +1,5 @@
-import { TabPlaceholder } from '@/features/navigation/TabPlaceholder';
+import { TeamScreen } from '@/features/team/TeamScreen';
 
 export default function TeamTab() {
-  return <TabPlaceholder tab="team" />;
+  return <TeamScreen />;
 }
