@@ -51,6 +51,10 @@ const friendly: Partial<Record<ErrorCode, TranslationKey>> = {
   consent_required: 'errors.consentRequired',
   equipment_open: 'errors.equipmentOpen',
   pass_revoked: 'errors.passRevoked',
+  invalid_reset_link: 'errors.invalidResetLink',
+  rate_limited: 'errors.rateLimited',
+  already_checked_in: 'errors.alreadyCheckedIn',
+  already_checked_out: 'errors.alreadyCheckedOut',
 };
 
 /** Maps a stable error code to a sentence for the user. Unknown codes get a generic sentence. */

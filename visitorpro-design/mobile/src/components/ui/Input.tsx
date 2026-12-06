@@ -31,7 +31,7 @@ export function Input({ label, hint, error, icon, onFocus, onBlur, style, ref, .
           ref={ref}
           accessibilityLabel={label ?? rest.placeholder}
           accessibilityHint={error ?? hint}
-          placeholderTextColor={colors.mutedLight}
+          placeholderTextColor={colors.muted}
           maxFontSizeMultiplier={maxFontScale}
           onFocus={(e) => {
             setFocused(true);

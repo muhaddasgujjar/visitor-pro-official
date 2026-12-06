@@ -85,6 +85,11 @@ export type TypographyVariant = keyof typeof typography;
 
 /** Cap for dynamic type so layouts stay usable at the largest accessibility sizes. */
 export const maxFontScale = 2;
+/**
+ * Milestone 8: cap for labels in fixed-size chrome (tab labels, count badges, chart axis), which would
+ * clip at 2x. Their meaning is also in the accessibility label, so screen readers lose nothing.
+ */
+export const compactFontScale = 1.3;
 
 export const shadows = {
   primary: {
@@ -127,6 +132,7 @@ export const theme = {
   shadows,
   touchTarget,
   maxFontScale,
+  compactFontScale,
 } as const;
 
 export type Theme = typeof theme;

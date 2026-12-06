@@ -9,6 +9,7 @@ import { t } from '@/i18n';
 import { can } from '@/lib/permissions';
 import { useRole } from '@/store/session';
 import { colors, radius, spacing } from '@/theme';
+import { listTuning } from '@/lib/lists';
 
 import { formatWhen } from '../visitors/format';
 import { SEARCH_DEBOUNCE_MS } from '../visitors/VisitorsScreen';
@@ -64,6 +65,7 @@ export function PassesScreen() {
         ))}
       </ScrollView>
       <FlatList
+        {...listTuning}
         data={items}
         keyExtractor={(p) => p.id}
         initialNumToRender={PASSES_PAGE_SIZE}

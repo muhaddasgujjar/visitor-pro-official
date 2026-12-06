@@ -1,4 +1,6 @@
-import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+import { openEncryptedDatabase } from '@/lib/encryptedDb';
 
 import type { NewQueueItem, QueueDb, QueueItem } from './types';
 
@@ -51,10 +53,11 @@ const columns: Record<string, string> = {
 
 /**
  * The offline queue in SQLite, so it survives the app being closed (rule 4). One row per write,
- * synced in `seq` order. Payloads hold no tokens; ID numbers stay inside the app sandbox.
+ * synced in `seq` order. Payloads hold no tokens; the file is encrypted (ID numbers can wait in it).
  */
 export async function openQueueDb(): Promise<QueueDb> {
-  const db: SQLiteDatabase = await openDatabaseAsync(DB_NAME);
+  // Encrypted at rest (SQLCipher) with the device key.
+  const db: SQLiteDatabase = await openEncryptedDatabase(DB_NAME);
   await db.execAsync(`
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS queue (

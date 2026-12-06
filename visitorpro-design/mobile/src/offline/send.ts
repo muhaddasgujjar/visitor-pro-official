@@ -6,9 +6,24 @@ import type { EquipmentCreatePayload, EquipmentReturnPayload, QueueItem, QueuePa
 
 type SendOptions = { orgId: string; idempotencyKey: string; localAt?: string };
 
+/** A kept photo file is gone (storage cleared, app data restored): waiting will not bring it back. */
+export class PhotoMissingError extends Error {
+  constructor(readonly uri: string) {
+    super('A photo kept for this item is no longer on the phone');
+    this.name = 'PhotoMissingError';
+  }
+}
+
 async function uploadPhoto(purpose: UploadPurpose, uri: string, orgId: string): Promise<string> {
+  // Read first: no upload slot is asked for a photo that is not there.
+  let photo: Blob;
+  try {
+    photo = await readPhoto(uri);
+  } catch {
+    throw new PhotoMissingError(uri);
+  }
   const signed = await api.files.signUpload({ purpose, contentType: 'image/jpeg' }, { orgId });
-  await api.files.put(signed.uploadUrl, await readPhoto(uri), 'image/jpeg');
+  await api.files.put(signed.uploadUrl, photo, 'image/jpeg');
   return signed.key;
 }
 

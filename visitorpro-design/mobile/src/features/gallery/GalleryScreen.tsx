@@ -4,15 +4,13 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { createApiClient, friendlyMessage, newIdempotencyKey, usingMockApi } from '@/api';
+import { loadMockServer } from '@/api/mockServer';
 import { Avatar, BottomTabs, Button, Card, Chip, Icon, Input, Sheet, Text, Toggle, useToast } from '@/components/ui';
 import { TABS_BY_ROLE } from '@/features/navigation/tabs';
 import { PLAYBOOKS, orgTypes, type OrgType } from '@/features/playbooks';
 import { t, type TranslationKey } from '@/i18n';
 import { actions, grantFor, roles, type Role } from '@/lib/permissions';
 import { formatCnicInput, isValidCnic, maskIdNumber } from '@/lib/validation';
-import { MOCK_PASSWORD } from '@/mocks/db';
-import { MOCK_API_BASE } from '@/mocks/handlers';
-import { createMockFetch } from '@/mocks/mockFetch';
 import { colors, orgTypeColors, radius, spacing, typography, type TypographyVariant } from '@/theme';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -47,14 +45,15 @@ function MockApiDemo({ role }: { role: Role }) {
       // A throwaway client with its own token, so the demo never touches the signed-in session.
       let token: string | null = null;
       let orgId: string | null = null;
+      const mock = loadMockServer();
       const demoApi = createApiClient({
-        baseUrl: MOCK_API_BASE,
-        fetch: createMockFetch(),
+        baseUrl: mock.MOCK_API_BASE,
+        fetch: mock.createMockFetch(),
         getAccessToken: () => token,
         getOrgId: () => orgId,
         newIdempotencyKey,
       });
-      token = (await demoApi.auth.login({ username: demoUsers[role].username, password: MOCK_PASSWORD })).tokens.accessToken;
+      token = (await demoApi.auth.login({ username: demoUsers[role].username, password: mock.MOCK_PASSWORD })).tokens.accessToken;
       const orgs = await demoApi.orgs.mine();
       const org = orgs.find((o) => o.id === 'org_crescent') ?? orgs[0];
       if (!org) throw new Error('No organization');
@@ -291,7 +290,7 @@ export function GalleryScreen() {
                 {roles.map((r) => {
                   const g = grantFor(r, a);
                   return (
-                    <Text key={r} variant="micro" color={g === 'full' ? 'success' : g === 'own' ? 'warning' : 'mutedLight'} style={styles.permCell}>
+                    <Text key={r} variant="micro" color={g === 'full' ? 'success' : g === 'own' ? 'warning' : 'muted'} style={styles.permCell}>
                       {t(`grant.${g}`)}
                     </Text>
                   );
@@ -337,7 +336,7 @@ export function GalleryScreen() {
                 <Text variant="caption" color="muted">
                   {s.description}
                 </Text>
-                <Text variant="micro" weight="medium" color="mutedLight">
+                <Text variant="micro" weight="medium" color="muted">
                   {s.fields.map((f) => f.label).join(' · ')} · {t('gallery.checks', { count: s.checklist.length })}
                 </Text>
               </View>

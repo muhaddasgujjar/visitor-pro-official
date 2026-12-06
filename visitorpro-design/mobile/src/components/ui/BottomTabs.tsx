@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CenterAction, TabConfig, TabItem } from '@/features/navigation/tabs';
 import { t } from '@/i18n';
-import { colors, radius, shadows } from '@/theme';
+import { colors, compactFontScale, radius, shadows } from '@/theme';
 
 import { Icon } from './Icon';
 import { Text } from './Text';
@@ -21,7 +21,8 @@ type BottomTabsProps = {
 };
 
 function TabButton({ item, active, onPress, badge = 0 }: { item: TabItem; active: boolean; onPress: () => void; badge?: number }) {
-  const color = active ? 'primary' : 'mutedLight';
+  // Milestone 8: inactive labels use `muted` (6.1:1 on white); the canvas mutedLight is 4.48:1, under WCAG AA.
+  const color = active ? 'primary' : 'muted';
   const label = badge > 0 ? t('tabs.withBadge', { label: t(item.label), count: badge }) : t(item.label);
   return (
     <Pressable
@@ -35,13 +36,13 @@ function TabButton({ item, active, onPress, badge = 0 }: { item: TabItem; active
         <Icon name={item.icon} size={24} color={color} />
         {badge > 0 ? (
           <View style={styles.badge} testID={`tab-badge-${item.key}`}>
-            <Text variant="tab" color="white" style={styles.badgeText}>
+            <Text variant="tab" color="white" style={styles.badgeText} maxFontSizeMultiplier={compactFontScale}>
               {badge > 99 ? '99+' : badge}
             </Text>
           </View>
         ) : null}
       </View>
-      <Text variant="tab" color={color} numberOfLines={1}>
+      <Text variant="tab" color={color} numberOfLines={1} maxFontSizeMultiplier={compactFontScale}>
         {t(item.label)}
       </Text>
     </Pressable>
@@ -118,7 +119,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   pinned: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  badge: { position: 'absolute', top: -6, left: 14, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: '#E5484D', borderWidth: 2, borderColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: -6, left: 14, minWidth: 18, minHeight: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: '#E5484D', borderWidth: 2, borderColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: 10, lineHeight: 12 },
   tab: { width: 62, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 14 },
   centerSlot: { width: FAB, height: 56, alignItems: 'center' },

@@ -6,11 +6,14 @@ import { Avatar, Banner, Button, Card, Icon, Screen, Text, type IconName } from 
 import { avatarTints } from '@/components/ui/Avatar';
 import { signOut } from '@/features/auth/session';
 import { OrgSwitcherSheet } from '@/features/orgs/OrgSwitcherSheet';
+import { useMyQueue } from '@/offline/queue';
 import { getPlaybook } from '@/features/playbooks';
 import { t, type TranslationKey } from '@/i18n';
 import { actions, can, grantFor, type Action } from '@/lib/permissions';
 import { useActiveOrg, useSessionStore } from '@/store/session';
 import { colors, spacing, touchTarget } from '@/theme';
+
+import { SignOutSheet } from './SignOutSheet';
 
 type SecurityLink = { key: string; label: TranslationKey; icon: IconName; requires: Action; href: '/requests' | '/watchlist' | '/emergency' | '/organization' | '/equipment' | '/audit' | '/settings' };
 const SECURITY_LINKS: SecurityLink[] = [
@@ -29,7 +32,11 @@ export function ProfileScreen() {
   const restoredOffline = useSessionStore((s) => s.restoredOffline);
   const org = useActiveOrg();
   const [switcher, setSwitcher] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const unsynced = useMyQueue().length;
   if (!user) return null;
+  // Items still waiting on this phone: say so before signing out.
+  const logout = () => (unsynced > 0 ? setConfirmSignOut(true) : void signOut());
 
   const details: { label: string; value: string | null }[] = [
     { label: t('profile.username'), value: user.username },
@@ -142,7 +149,8 @@ export function ProfileScreen() {
         <Row icon="globe" label={t('profile.language')} value={t('profile.languageValue')} />
         <Row icon="search" label={t('profile.gallery')} onPress={() => router.push('/gallery')} />
       </Card>
-      <Button label={t('profile.logout')} variant="line" icon="logout" onPress={() => void signOut()} style={styles.logout} testID="profile-logout" />
+      <Button label={t('profile.logout')} variant="line" icon="logout" onPress={logout} style={styles.logout} testID="profile-logout" />
+      <SignOutSheet visible={confirmSignOut} onClose={() => setConfirmSignOut(false)} />
       <OrgSwitcherSheet visible={switcher} onClose={() => setSwitcher(false)} />
     </Screen>
   );

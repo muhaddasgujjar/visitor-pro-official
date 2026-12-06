@@ -39,6 +39,12 @@ function memoryStore(): Store {
 export const hasSecureStorage = Platform.OS === 'ios' || Platform.OS === 'android';
 const store: Store = hasSecureStorage ? secure : memoryStore();
 
+/** Milestone 8: other secrets that must never leave the Keychain / Keystore (the local database key). */
+export const secretStorage = {
+  get: (key: string) => store.get(key),
+  set: (key: string, value: string) => store.set(key, value),
+};
+
 export const tokenStorage = {
   async read(): Promise<{ accessToken: string | null; refreshToken: string | null }> {
     const [accessToken, refreshToken] = await Promise.all([store.get(ACCESS), store.get(REFRESH)]);

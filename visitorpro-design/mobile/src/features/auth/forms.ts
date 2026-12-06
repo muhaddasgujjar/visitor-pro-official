@@ -39,6 +39,15 @@ export const changePasswordSchema = z
   .refine((v) => v.newPassword !== v.currentPassword, { path: ['newPassword'], error: () => t('validation.passwordSame') });
 export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
 
+/** Typed on a phone keyboard: spaces and capitals around the address are forgiven. */
+export const forgotSchema = z.object({ email: z.string().trim().toLowerCase().pipe(z.email({ error: () => t('validation.email') })) });
+export type ForgotValues = z.infer<typeof forgotSchema>;
+
+export const resetSchema = z
+  .object({ newPassword: passwordRule, confirm: z.string() })
+  .refine((v) => v.newPassword === v.confirm, { path: ['confirm'], error: () => t('validation.passwordMatch') });
+export type ResetValues = z.infer<typeof resetSchema>;
+
 /** Organization codes look like CTP-4821. */
 export const joinSchema = z.object({
   code: z

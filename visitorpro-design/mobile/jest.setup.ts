@@ -29,3 +29,11 @@ jest.mock('expo-device', () => ({ isDevice: true, osName: 'Android' }));
 jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(async () => true), shareAsync: jest.fn(async () => undefined) }));
 // Milestone 7: copying the join code.
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
+// Milestone 8: crash reporting. The SDK's native side is not in Jest; tests check what would be sent.
+jest.mock('@sentry/react-native', () => ({
+  init: jest.fn(),
+  setUser: jest.fn(),
+  setTag: jest.fn(),
+  captureException: jest.fn(),
+  wrap: (c: unknown) => c,
+}));

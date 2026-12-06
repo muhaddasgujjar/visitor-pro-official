@@ -1,4 +1,7 @@
 import type { RegistrationCheck, Visit } from '@/api/schema';
+import { en } from '@/i18n/en';
+
+import { CONSENT_POLICY_VERSION } from '../consent';
 
 import {
   blockedWithoutCamera,
@@ -94,5 +97,16 @@ describe('duplicate and watchlist handling', () => {
   it('needs a real note to override', () => {
     expect(overrideNoteValid('  ok ')).toBe(false);
     expect(overrideNoteValid('Cleared by security head')).toBe(true);
+  });
+});
+
+describe('consent policy version (Milestone 8)', () => {
+  it('changes whenever the consent text changes', () => {
+    // If this fails, the consent wording changed: bump CONSENT_POLICY_VERSION, then record the new text here.
+    const recorded: Record<string, string> = {
+      '2026-12-06.1':
+        'I agree that {{org}} stores my name, phone, ID and photo for the visitor log, keeps ID images encrypted and deletes them after the retention period, and I accept the visit terms and the non-disclosure agreement.',
+    };
+    expect(en['register.consentText']).toBe(recorded[CONSENT_POLICY_VERSION]);
   });
 });

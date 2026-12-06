@@ -9,7 +9,7 @@ import { t } from '@/i18n';
 import { useIsOffline } from '@/lib/network';
 import { can } from '@/lib/permissions';
 import { useRole } from '@/store/session';
-import { colors, radius, spacing } from '@/theme';
+import { colors, compactFontScale, radius, spacing } from '@/theme';
 
 import { useExportReport, useReport } from './queries';
 import { barsOf, RANGES, tilesOf } from './rules';
@@ -92,7 +92,7 @@ function ReportBody({ report }: { report: Report }) {
               <View style={styles.barTrack}>
                 <View style={[styles.bar, { height: `${Math.max(b.height * 100, b.count ? 6 : 2)}%`, backgroundColor: b.peak ? colors.primary : '#C9D9FF' }]} />
               </View>
-              <Text variant="micro" color="muted" numberOfLines={1}>
+              <Text variant="micro" color="muted" numberOfLines={1} maxFontSizeMultiplier={compactFontScale}>
                 {b.label}
               </Text>
             </View>

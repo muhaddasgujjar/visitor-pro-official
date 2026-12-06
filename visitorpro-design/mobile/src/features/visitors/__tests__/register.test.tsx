@@ -3,6 +3,8 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { compressPhoto } from '@/lib/photo';
 import { db } from '@/mocks/db';
 
+import { CONSENT_POLICY_VERSION } from '../consent';
+
 import { signedInDevice, startApp } from '../../../../test/app';
 import { setCameraPermission } from '../../../../test/nativeMocks';
 
@@ -59,6 +61,7 @@ describe('walk-in registration', () => {
     await fireEvent.press(screen.getByTestId('register-skip-photo'));
     expect(await screen.findByText('Privacy and NDA')).toBeOnTheScreen();
     expect(screen.getByTestId('register-next')).toBeDisabled();
+    expect(screen.getByTestId('register-consent-version')).toHaveTextContent(`Policy version ${CONSENT_POLICY_VERSION}`);
     await fireEvent.press(screen.getByRole('checkbox'));
     await next();
 
@@ -68,6 +71,8 @@ describe('walk-in registration', () => {
     expect(visit).toMatchObject({ status: 'on_site', hostName: 'Hamza Ali', purpose: 'Meeting', photoKey: null });
     expect(visit.idImageKey).toMatch(/^id\//);
     expect(visit.consentAt).not.toBeNull();
+    // PRD section 9: the acceptance is stored with the policy version (and never returned by the API).
+    expect(visit.consentVersion).toBe(CONSENT_POLICY_VERSION);
     expect(screen.getByTestId('pass-number')).toHaveTextContent(db.current.passes.find((p) => p.visitId === visit.id)!.number);
 
     await fireEvent.press(screen.getByTestId('pass-done'));

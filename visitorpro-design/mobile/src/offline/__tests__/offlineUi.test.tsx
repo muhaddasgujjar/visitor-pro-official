@@ -124,3 +124,44 @@ describe('offline walk-in registration', () => {
     expect(visit.photoKey).toMatch(/^visitor_photo\//);
   });
 });
+
+describe('signing out with items not synced (Milestone 8)', () => {
+  const queueCheckOut = () =>
+    enqueue({ kind: 'checkOut', orgId: 'org_crescent', visitId: 'v_rina', label: 'Rina Sari', payload: { visitId: 'v_rina' }, idempotencyKey: 'signout-key', localAt: new Date().toISOString() });
+
+  it('warns, can sync first, and then signs out', async () => {
+    setOnline(false);
+    await startApp('/profile');
+    await screen.findByTestId('profile-logout');
+    await act(() => queueCheckOut());
+    await fireEvent.press(await screen.findByTestId('profile-logout'));
+    expect(await screen.findByTestId('signout-body')).toHaveTextContent(/1 item\(s\) are still on this phone/);
+    expect(screen.getByText('You are offline, so they cannot sync now.')).toBeOnTheScreen();
+    expect(screen.getByTestId('signout-sync')).toBeDisabled();
+
+    setOnline(true);
+    await act(() => flushQueue());
+    await waitFor(() => expect(screen.getByTestId('signout-body')).toHaveTextContent('Everything has synced. You can sign out.'));
+    expect(db.current.visits.find((v) => v.id === 'v_rina')?.status).toBe('left');
+    await fireEvent.press(screen.getByTestId('signout-anyway'));
+    expect(await screen.findByTestId('welcome-screen')).toBeOnTheScreen();
+  });
+
+  it('keeps the items for the same member when they sign out anyway', async () => {
+    setOnline(false);
+    await startApp('/profile');
+    await screen.findByTestId('profile-logout');
+    await act(() => queueCheckOut());
+    await fireEvent.press(await screen.findByTestId('profile-logout'));
+    await fireEvent.press(await screen.findByTestId('signout-anyway'));
+    await screen.findByTestId('welcome-screen');
+    expect(useQueueStore.getState().items).toHaveLength(1);
+    expect(screen.queryByTestId('sync-banner')).toBeNull();
+  });
+
+  it('signs out at once when nothing waits', async () => {
+    await startApp('/profile');
+    await fireEvent.press(await screen.findByTestId('profile-logout'));
+    expect(await screen.findByTestId('welcome-screen')).toBeOnTheScreen();
+  });
+});

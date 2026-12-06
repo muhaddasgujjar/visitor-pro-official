@@ -18,13 +18,19 @@ import { PushManager } from '@/features/alerts/PushManager';
 import { BrandedSplash } from '@/features/auth/BrandedSplash';
 import { restoreSession } from '@/features/auth/session';
 import { EmergencyFrame } from '@/features/emergency/EmergencyBanner';
+import { CrashScreen } from '@/features/navigation/CrashScreen';
+import { initCrashReporting, setCrashContext } from '@/lib/crashReporting';
 import { canOpen, isDeepLink, setPendingHref, useDeepLinkStore } from '@/lib/deepLink';
 import { queryClient } from '@/lib/queryClient';
 import { SyncManager } from '@/offline/SyncManager';
-import { useSessionStore } from '@/store/session';
+import { useRole, useSessionStore } from '@/store/session';
 import { colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+initCrashReporting();
+
+/** A screen that throws while rendering: report it and offer to try again (Milestone 8). */
+export { CrashScreen as ErrorBoundary };
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -35,6 +41,11 @@ export default function RootLayout() {
   });
   const status = useSessionStore((s) => s.status);
   const hasOrg = useSessionStore((s) => s.orgId !== null);
+  const userId = useSessionStore((s) => s.user?.id ?? null);
+  const orgId = useSessionStore((s) => s.orgId);
+  const role = useRole();
+  // Crash reports carry ids only: who (opaque id), which organization, which role.
+  useEffect(() => setCrashContext(userId, orgId, role), [userId, orgId, role]);
 
   // A link opened while the session restores is replayed by the index route afterwards.
   const href = useUnstableGlobalHref();

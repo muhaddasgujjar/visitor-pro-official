@@ -61,7 +61,8 @@ describe('session: secure storage', () => {
     await signIn('hamza.ali', MOCK_PASSWORD);
     const { refreshToken } = state();
     await signOut();
-    expect(secureStoreData.size).toBe(0);
+    // Tokens are gone; only the device key of the encrypted local databases stays (Milestone 8).
+    expect([...secureStoreData.keys()]).toEqual(['vp.localDbKey']);
     expect(state().status).toBe('signedOut');
     await waitFor(() => expect(db.current.refreshTokens.has(refreshToken as string)).toBe(false));
   });

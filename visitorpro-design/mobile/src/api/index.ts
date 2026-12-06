@@ -1,11 +1,10 @@
 import * as Crypto from 'expo-crypto';
 
-import { MOCK_API_BASE } from '@/mocks/handlers';
-import { createMockFetch } from '@/mocks/mockFetch';
 import { useSessionStore } from '@/store/session';
 
 import { createApiClient } from './client';
 import type { ApiError } from './errors';
+import { loadMockServer } from './mockServer';
 
 export * from './client';
 export * from './errors';
@@ -29,9 +28,9 @@ export function registerSessionHooks(next: SessionHooks): void {
 export const newIdempotencyKey = () => Crypto.randomUUID();
 
 export const api = createApiClient({
-  baseUrl: configuredUrl ?? MOCK_API_BASE,
+  baseUrl: configuredUrl ?? loadMockServer().MOCK_API_BASE,
   // Simulated network latency in the app; none under Jest.
-  fetch: usingMockApi ? createMockFetch({ latencyMs: process.env.NODE_ENV === 'test' ? 0 : 250 }) : (input, init) => fetch(input, init),
+  fetch: usingMockApi ? loadMockServer().createMockFetch({ latencyMs: process.env.NODE_ENV === 'test' ? 0 : 250 }) : (input, init) => fetch(input, init),
   getAccessToken: () => useSessionStore.getState().accessToken,
   getOrgId: () => useSessionStore.getState().orgId,
   refreshSession: () => hooks?.refresh() ?? Promise.resolve(false),

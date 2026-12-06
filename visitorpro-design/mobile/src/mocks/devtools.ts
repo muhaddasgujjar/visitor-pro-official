@@ -1,6 +1,6 @@
 /**
- * Mock-only helpers. The admin's join-request screen arrives in Milestone 7; until then these let a
- * reviewer play the admin's part on the same device. Never used when EXPO_PUBLIC_API_URL is set.
+ * Mock-only helpers that let a reviewer play another person's part on the same device (the admin
+ * deciding a join request, the inbox receiving a reset link). Never used when EXPO_PUBLIC_API_URL is set.
  */
 import type { Role } from '@/lib/permissions';
 
@@ -15,6 +15,13 @@ export function mockDecideJoinRequest(requestId: string, decision: 'approve' | '
     db.current.memberships.push({ userId: jr.userId, orgId: jr.orgId, role, siteId: org?.sites[0]?.id ?? null, active: true });
   }
   return true;
+}
+
+/** Milestone 8: the token in the newest reset email sent to an address, as if the user opened it. */
+export function mockLatestResetToken(email: string): string | null {
+  const to = email.trim().toLowerCase();
+  const message = [...db.current.messages].reverse().find((m) => m.to === to && m.channel === 'email' && m.text.includes('reset-password?token='));
+  return message?.text.match(/token=([^\s]+)/)?.[1] ?? null;
 }
 
 /** Plays the admin turning off a member's access (UC-04). */

@@ -1,6 +1,6 @@
 # VisitorPro mobile
 
-Expo (SDK 58) + Expo Router, TypeScript strict. Milestones 1 to 7: foundation, accounts and organizations, visitors with the offline queue, pre-booking, gate passes and scanning, requests, alerts with push, watchlist and emergency roll call, vehicle and equipment passes with the per-type tools screen and scenarios, and the admin screens (team, reports, audit log, workspace settings, organization, revoking and resending passes).
+Expo (SDK 58) + Expo Router, TypeScript strict. Milestones 1 to 8: foundation, accounts and organizations, visitors with the offline queue, pre-booking, gate passes and scanning, requests, alerts with push, watchlist and emergency roll call, vehicle and equipment passes with the per-type tools screen and scenarios, the admin screens (team, reports, audit log, workspace settings, organization, revoking and resending passes), and hardening (forgot password, sync conflicts, accessibility, performance, crash reporting, security review, EAS builds).
 
 ## Run
 
@@ -21,7 +21,9 @@ password `visitorpro`:
 | `ali.raza` | No organization yet: onboarding, or join with `CTP-4821` or `LVH-1180` |
 | `zoya.rehman` | Access turned off: log-in is refused |
 
-Five wrong passwords lock an account for 15 minutes. Admins approve join requests on the Organization
+Five wrong passwords lock an account for 15 minutes. "Forgot password?" on the log-in screen sends a
+reset link to the account email (mock emails are `<username without the dot>@example.com`, e.g.
+`hamzaali@example.com`); on the mock, "Open the emailed link (mock)" plays opening it. Admins approve join requests on the Organization
 screen (Home → Manage → Organization). So you can try joining with one phone, the join screen also has
 mock-only "Approve as admin" and "Decline as admin" buttons.
 
@@ -30,6 +32,28 @@ workspace settings and the organization. Revoke or resend a pass from its detail
 staff can revoke only passes they issued.
 
 The component gallery is at Profile → Component gallery.
+
+Expo Go runs everything except what needs native code built into the app: the encrypted local
+databases (SQLCipher), certificate pinning and native crash reporting. Use a development build for those
+(`npx eas-cli@latest build --profile development`).
+
+## Builds (EAS)
+
+`eas.json` has three profiles: `development` (dev client, internal), `preview` (APK for testers) and
+`production` (store builds, version numbers kept by EAS). Run `npx eas-cli@latest init` once to link
+the project, then set these EAS environment variables (never commit them):
+
+| Variable | Needed for | What |
+| --- | --- | --- |
+| `EXPO_PUBLIC_API_URL` | production | The API, `https://` (without it the app runs on the mock server) |
+| `API_CERT_PINS` | production | Two or more base64 SHA-256 SPKI pins of the API's issuing CA and a backup |
+| `API_CERT_PINS_EXPIRE` | optional | `YYYY-MM-DD` after which Android stops enforcing the pins |
+| `EXPO_PUBLIC_SENTRY_DSN` | optional | Crash reporting; off when unset |
+| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | optional | Source-map upload during the build |
+
+A production build stops with an error when the API URL is not `https://` or there are fewer than two
+pins (`app.config.ts`). The bundle id and Android package are `com.visitorpro.app`; change them in
+`app.json` before the first store build if the stores need another.
 
 ## Checks (Node 24.9 or newer)
 
@@ -51,7 +75,12 @@ npm test
 | `src/lib/permissions.ts` | Role permission map (PRD section 2) |
 | `src/lib/secureStorage.ts` | Tokens, in expo-secure-store only |
 | `src/lib/storage.ts` | Non-secret preferences in AsyncStorage: last organization, onboarding draft, offline profile cache |
-| `src/features/auth/` | Welcome, log-in, sign-up, and `session.ts`: restore on start, refresh-token rotation, sign-out, organization switch |
+| `src/lib/dbKey.ts`, `src/lib/encryptedDb.ts` | Key and opening of the SQLCipher-encrypted local databases (queue, gate list) |
+| `src/lib/crashReporting.ts` | Sentry set-up with personal data scrubbed before anything is sent |
+| `src/offline/` | Offline queue (SQLite), sync with conflict handling, gate list, Waiting to sync banner |
+| `plugins/withCertificatePinning.js` | Config plugin: certificate pinning on Android and iOS |
+| `app.config.ts`, `eas.json` | Build environments and the production checks |
+| `src/features/auth/` | Welcome, log-in, sign-up, forgot and reset password, and `session.ts`: restore on start, refresh-token rotation, sign-out, organization switch |
 | `src/features/onboarding/` | Multi-step onboarding with a resumable draft |
 | `src/features/orgs/` | Join with code, organization switcher, Organization screen (type, photo policy, join code, join requests, sites) |
 | `src/features/profile/` | Profile and change password |

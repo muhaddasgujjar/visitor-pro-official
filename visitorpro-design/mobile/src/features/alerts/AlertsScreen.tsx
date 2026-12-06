@@ -10,6 +10,7 @@ import { t, type TranslationKey } from '@/i18n';
 import { hrefForTarget } from '@/lib/alertLinks';
 import { useIsOffline } from '@/lib/network';
 import { colors, radius, spacing } from '@/theme';
+import { listTuning } from '@/lib/lists';
 
 import { readPermission, requestPushPermission, usePushStore } from './push';
 import { ALERTS_PAGE_SIZE, useAlertList, useMarkAllRead, useMarkRead, useUnreadCount } from './queries';
@@ -73,6 +74,7 @@ export function AlertsScreen() {
         </View>
       </View>
       <FlatList
+        {...listTuning}
         data={items}
         keyExtractor={(a) => a.id}
         initialNumToRender={ALERTS_PAGE_SIZE}

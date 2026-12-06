@@ -16,6 +16,8 @@ export type DbMembership = { userId: string; orgId: string; role: Role; siteId: 
 /** inSyncedAt / outSyncedAt: when an action queued offline reached the server (its local time is inAt / outAt). */
 export type DbVisit = S.Visit & {
   idNumberFull: string | null;
+  /** Milestone 8: the consent text version accepted, kept with consentAt; not returned by the API. */
+  consentVersion?: string | null;
   photoKey: string | null;
   idImageKey: string | null;
   inSyncedAt?: string | null;
@@ -99,6 +101,10 @@ export type Db = {
   refreshTokens: Map<string, string>;
   /** revoked refresh token -> why, so the app can tell a disabled member apart from an expired session */
   revokedRefreshTokens: Map<string, S.ErrorCode>;
+  /** Milestone 8: password reset token -> who and until when; deleted once used. */
+  resetTokens: Map<string, { userId: string; expiresAt: number }>;
+  /** Milestone 8: email -> times a reset link was asked for, for the rate limit. */
+  resetRequests: Map<string, number[]>;
   /** `${userId}:${key}` -> stored response, for idempotent replays */
   idempotency: Map<string, { status: number; body: unknown }>;
   seq: number;
@@ -412,6 +418,8 @@ export function createSeedDb(now: Date = new Date()): Db {
     accessTokens: new Map(),
     refreshTokens: new Map(),
     revokedRefreshTokens: new Map(),
+    resetTokens: new Map(),
+    resetRequests: new Map(),
     idempotency: new Map(),
     seq: 1000,
   };

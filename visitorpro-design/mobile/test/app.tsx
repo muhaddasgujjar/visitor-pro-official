@@ -4,6 +4,7 @@ import path from 'path';
 import { renderRouter } from 'expo-router/testing-library';
 
 import { MOCK_PASSWORD, resetDb } from '@/mocks/db';
+import { resetDatabaseKeyMemory } from '@/lib/dbKey';
 import { queryClient } from '@/lib/queryClient';
 import { initialSessionState, useSessionStore } from '@/store/session';
 import { signIn } from '@/features/auth/session';
@@ -25,6 +26,7 @@ export async function freshDevice() {
   resetDb();
   secureStoreData.clear();
   wipeSqlite();
+  resetDatabaseKeyMemory();
   resetQueueMemory();
   resetGateMemory();
   resetPushMemory();
@@ -56,8 +58,9 @@ export function startApp(initialUrl = '/') {
 export async function restartApp(running: { unmount: () => unknown }, initialUrl = '/') {
   await running.unmount();
   queryClient.clear();
-  // Memory is lost on restart; the SQLite queue and gate list stay.
+  // Memory is lost on restart; the SQLite queue and gate list stay, and so does their key.
   resetQueueMemory();
+  resetDatabaseKeyMemory();
   resetGateMemory();
   resetPushMemory();
   useSessionStore.setState(initialSessionState, true);

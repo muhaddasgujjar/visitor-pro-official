@@ -2,7 +2,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 
 import { db } from '@/mocks/db';
 
-import { signedInDevice, startApp } from '../../../../test/app';
+import { restartApp, signedInDevice, startApp } from '../../../../test/app';
 import { setOnline } from '../../../../test/network';
 
 async function fillVisitor(phone = '+92 321 5556667') {
@@ -69,12 +69,13 @@ describe('pre-register a visitor', () => {
 
   it('needs a connection to send the invite', async () => {
     await signedInDevice('hamza.ali');
-    await startApp('/prebook');
+    const app = await startApp('/prebook');
     await screen.findByTestId('prebook-name');
     setOnline(false);
-    // The next render sees the connection change.
-    await fireEvent.changeText(screen.getByTestId('prebook-name'), 'Nadia Iqbal');
-    expect(await screen.findByText('You are offline. Pre-registering needs a connection to send the invite.')).toBeOnTheScreen();
-    expect(screen.getByTestId('prebook-send')).toBeDisabled();
+    // The test stand-in for NetInfo does not notify mounted screens: reopen the screen offline.
+    await restartApp(app, '/prebook');
+    expect(await screen.findByTestId('state-offline')).toBeOnTheScreen();
+    // Opened offline, the form waits for its host list: nothing can be sent.
+    expect(screen.queryByTestId('prebook-send')).toBeNull();
   });
 });

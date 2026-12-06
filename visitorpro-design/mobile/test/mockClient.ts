@@ -8,6 +8,17 @@ import { createMockFetch } from '@/mocks/mockFetch';
 const mockFetch = createMockFetch({ latencyMs: 0 });
 let keyCounter = 0;
 
+/** A client with no session: the signed-out endpoints (log-in, forgot password). */
+export function anonymousClient() {
+  return createApiClient({
+    baseUrl: MOCK_API_BASE,
+    fetch: mockFetch,
+    getAccessToken: () => null,
+    getOrgId: () => null,
+    newIdempotencyKey: () => `mock-key-${++keyCounter}`,
+  });
+}
+
 export async function signInAs(username: string, orgId = 'org_crescent') {
   const session = { token: null as string | null, orgId: null as string | null };
   const client = createApiClient({

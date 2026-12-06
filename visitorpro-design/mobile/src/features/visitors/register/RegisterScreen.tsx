@@ -25,6 +25,7 @@ import { useActiveOrg, useRole, useSessionStore } from '@/store/session';
 import { spacing } from '@/theme';
 
 import { VisitorRow } from '../components';
+import { CONSENT_POLICY_VERSION } from '../consent';
 import { useHosts, useOrgSettings, visitsKey } from '../queries';
 import { PassView } from './PassView';
 import { PhotoCapture } from './PhotoCapture';
@@ -151,6 +152,7 @@ function RegisterFlow({ settings, hosts }: { settings: Settings; hosts: Host[] }
         scenario: scenario.id,
         scenarioDetails: scenario.details,
         consent: policy.consent ? consent : true,
+        consentVersion: policy.consent ? CONSENT_POLICY_VERSION : undefined,
         watchlistOverrideNote: overrideNote ?? undefined,
       },
       idPhoto: idPhoto ? { uri: idPhoto.uri, key: null } : null,
@@ -425,6 +427,9 @@ function RegisterFlow({ settings, hosts }: { settings: Settings; hosts: Host[] }
                 {t('register.consentText', { org: org?.name ?? '' })}
               </Text>
               <Checkbox label={t('register.consentCheck')} checked={consent} onChange={setConsent} />
+              <Text variant="caption" color="muted" testID="register-consent-version">
+                {t('register.consentVersion', { version: CONSENT_POLICY_VERSION })}
+              </Text>
             </Card>
           ) : null}
         </View>

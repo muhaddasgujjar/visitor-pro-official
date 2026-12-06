@@ -37,6 +37,10 @@ export type ErrorCode =
   | 'equipment_open'
   | 'pass_revoked'
   | 'emergency_ended'
+  | 'invalid_reset_link'
+  | 'rate_limited'
+  | 'already_checked_in'
+  | 'already_checked_out'
   | 'unknown';
 
 /** Every error body is {code, message}; the app maps code to a friendly sentence. */
@@ -62,6 +66,10 @@ export type User = {
 export type UpdateMeInput = Partial<Pick<User, 'name' | 'phone' | 'title' | 'avatarPreset'>>;
 /** Contract addition for Milestone 2: POST /auth/change-password. */
 export type ChangePasswordInput = { currentPassword: string; newPassword: string };
+/** Milestone 8: always answered 202, whether or not an account has the email (no account discovery). */
+export type ForgotPasswordInput = { email: string };
+/** The token comes from the emailed link; single use, 30 minutes. */
+export type ResetPasswordInput = { token: string; newPassword: string };
 export type AuthTokens = { accessToken: string; refreshToken: string; expiresIn: number };
 export type AuthResponse = { user: User; tokens: AuthTokens };
 export type SignupInput = { username: string; email: string; password: string; name: string; phone?: string };
@@ -203,6 +211,8 @@ export type CreateVisitInput = {
   scenarioDetails?: Record<string, string>;
   siteId?: string;
   consent: boolean;
+  /** Milestone 8: the version of the consent text the visitor accepted (stored with consentAt). */
+  consentVersion?: string;
   photoKey?: string;
   idImageKey?: string;
   /** Set when a guard overrides a watchlist match; the note is logged (PRD section 9). */

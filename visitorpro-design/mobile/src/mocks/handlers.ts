@@ -29,6 +29,10 @@ export const MOCK_API_BASE = 'https://api.visitorpro.mock/v1';
 
 const LOCKOUT_AFTER = 5;
 const LOCKOUT_MS = 15 * 60_000;
+// Milestone 8: reset links last 30 minutes (the canvas says so); three requests per email per 15 minutes.
+const RESET_TOKEN_MS = 30 * 60_000;
+const RESET_WINDOW_MS = 15 * 60_000;
+const RESET_REQUESTS_PER_WINDOW = 3;
 
 type Params = Record<string, string | readonly string[] | undefined>;
 
@@ -95,7 +99,7 @@ function toJoinRequest(j: (typeof db.current.joinRequests)[number]): S.JoinReque
 }
 
 function publicVisit(v: DbVisit): S.Visit {
-  const { idNumberFull: _omit, photoKey: _photo, idImageKey: _idImage, inSyncedAt: _in, outSyncedAt: _out, inGate: _ig, outGate: _og, email: _email, ...rest } = v;
+  const { idNumberFull: _omit, photoKey: _photo, idImageKey: _idImage, inSyncedAt: _in, outSyncedAt: _out, inGate: _ig, outGate: _og, email: _email, consentVersion: _cv, ...rest } = v;
   return rest;
 }
 
@@ -641,6 +645,44 @@ export const handlers = [
     });
   }),
 
+  // Milestone 8: forgot password (FR-02). The answer never says whether the email has an account.
+  http.post(url('/auth/password/forgot'), async ({ request }) =>
+    withIdempotency(request, publicScope(request), async () => {
+      const b = await readBody<S.ForgotPasswordInput>(request);
+      const email = str(b.email).trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail(400, 'validation', 'Enter a valid email address');
+      const now = Date.now();
+      const recent = (db.current.resetRequests.get(email) ?? []).filter((at) => now - at < RESET_WINDOW_MS);
+      if (recent.length >= RESET_REQUESTS_PER_WINDOW) return fail(429, 'rate_limited', 'Too many reset requests; try again later');
+      db.current.resetRequests.set(email, [...recent, now]);
+      const user = db.current.users.find((u) => u.email === email);
+      if (user) {
+        const token = `reset_${nextId('t')}_${Math.random().toString(36).slice(2, 10)}`;
+        db.current.resetTokens.set(token, { userId: user.id, expiresAt: now + RESET_TOKEN_MS });
+        db.current.messages.push({ to: email, channel: 'email', text: `Reset your VisitorPro password: visitorpro://reset-password?token=${token} (expires in 30 minutes)`, at: new Date(now).toISOString() });
+      }
+      return new HttpResponse(null, { status: 202 });
+    }),
+  ),
+
+  http.post(url('/auth/password/reset'), async ({ request }) =>
+    withIdempotency(request, publicScope(request), async () => {
+      const b = await readBody<S.ResetPasswordInput>(request);
+      const entry = db.current.resetTokens.get(str(b.token));
+      if (!entry || entry.expiresAt < Date.now()) return fail(400, 'invalid_reset_link', 'This reset link has expired or was already used');
+      if (str(b.newPassword).length < 8) return fail(400, 'validation', 'The new password needs at least 8 characters');
+      const user = db.current.users.find((u) => u.id === entry.userId)!;
+      user.password = str(b.newPassword);
+      user.failedLogins = 0;
+      user.lockedUntil = null;
+      // Single use; and every session of the account ends (a stolen phone stays signed out).
+      for (const [token, r] of [...db.current.resetTokens]) if (r.userId === user.id) db.current.resetTokens.delete(token);
+      for (const [token, userId] of [...db.current.refreshTokens]) if (userId === user.id) db.current.refreshTokens.delete(token);
+      for (const [token, userId] of [...db.current.accessTokens]) if (userId === user.id) db.current.accessTokens.delete(token);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+
   http.get(url('/me'), ({ request }) => {
     const user = authenticate(request);
     return user instanceof Response ? user : json(publicUser(user));
@@ -957,6 +999,7 @@ export const handlers = [
       inAt: at,
       outAt: null,
       consentAt: b.consent ? at : null,
+      consentVersion: b.consent ? str(b.consentVersion) || null : null,
       passNumber: null,
       inSyncedAt: localAt ? nowIso() : null,
     };
@@ -976,6 +1019,9 @@ export const handlers = [
     const pass = db.current.passes.find((p) => p.visitId === v.id);
     // A pass revoked while the phone was offline: the queued check-in is rejected (PRD section 11).
     if (pass?.status === 'revoked') return fail(409, 'pass_revoked', `The gate pass of ${v.visitor.name} was revoked`);
+    // Milestone 8: another phone got there first (a queued check-in synced late). Distinct codes let the
+    // app treat it as done instead of failed.
+    if (v.status === 'on_site' || v.status === 'overstay' || v.status === 'left') return fail(409, 'already_checked_in', `${v.visitor.name} was already checked in`);
     if (v.status !== 'expected') return fail(409, 'conflict', 'This visitor is not expected');
     // Offline-queued check-ins keep the local time and record the sync time (PRD section 11).
     const localAt = localTime((body as S.CheckInOutInput).at);
@@ -991,6 +1037,7 @@ export const handlers = [
   http.post(url('/visits/:id/check-out'), orgRoute({ action: 'visit.checkInOut' }, ({ org, params, body, user }) => {
     const v = visitsFor(org.id).find((x) => x.id === param(params, 'id'));
     if (!v) return fail(404, 'not_found', 'Visit not found');
+    if (v.status === 'left') return fail(409, 'already_checked_out', `${v.visitor.name} was already checked out`);
     if (v.status !== 'on_site' && v.status !== 'overstay') return fail(409, 'conflict', 'This visitor is not on site');
     // UC-09: an equipment pass still out on site blocks check-out until it is resolved.
     const open = openEquipmentFor(v.id);

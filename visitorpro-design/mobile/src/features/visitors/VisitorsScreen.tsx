@@ -9,6 +9,7 @@ import { t } from '@/i18n';
 import { SyncBanner } from '@/offline/SyncBanner';
 import { useActiveOrg } from '@/store/session';
 import { colors, spacing } from '@/theme';
+import { listTuning } from '@/lib/lists';
 
 import { VisitorRow } from './components';
 import { filterLabel, VISIT_FILTERS } from './format';
@@ -72,6 +73,7 @@ export function VisitorsScreen() {
         ))}
       </ScrollView>
       <FlatList
+        {...listTuning}
         data={items}
         keyExtractor={(v) => v.id}
         initialNumToRender={VISITS_PAGE_SIZE}

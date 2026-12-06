@@ -1,4 +1,4 @@
-import { openDatabaseAsync } from 'expo-sqlite';
+import { openEncryptedDatabase } from '@/lib/encryptedDb';
 
 /** What the phone keeps for offline use: the gate list (scans) and the last roll call (emergency). */
 export type CacheKind = 'gateList' | 'rollCall';
@@ -11,7 +11,8 @@ export type CacheStore = {
 };
 
 export async function openCacheStore(): Promise<CacheStore> {
-  const db = await openDatabaseAsync('visitorpro-cache.db');
+  // Encrypted at rest like the queue (it holds visitor names).
+  const db = await openEncryptedDatabase('visitorpro-cache.db');
   await db.execAsync(
     'CREATE TABLE IF NOT EXISTS cache (user_id TEXT NOT NULL, org_id TEXT NOT NULL, kind TEXT NOT NULL, saved_at TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY (user_id, org_id, kind));',
   );

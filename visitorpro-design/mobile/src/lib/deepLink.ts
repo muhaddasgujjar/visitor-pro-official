@@ -14,7 +14,7 @@ export function setPendingHref(href: string | null): void {
 /** Who may open a path. Signed-out paths are the auth screens; org paths need an active organization. */
 export type LinkAccess = 'public' | 'signedOut' | 'signedIn' | 'org';
 
-const signedOutPaths = ['/welcome', '/login', '/signup'];
+const signedOutPaths = ['/welcome', '/login', '/signup', '/forgot-password', '/reset-password'];
 const signedInPaths = ['/onboarding', '/org-new', '/join', '/change-password'];
 const publicPaths = ['/gallery'];
 

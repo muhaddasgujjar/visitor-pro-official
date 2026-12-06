@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
 import { api, friendlyMessage, usingMockApi } from '@/api';
+import { loadMockServer } from '@/api/mockServer';
 import type { JoinRequest } from '@/api/schema';
 import { FormInput } from '@/components/form/FormInput';
 import { Avatar, Banner, Button, Card, EmptyState, Icon, QueryView, Screen, Text, type CardTone, type IconName } from '@/components/ui';
@@ -12,7 +13,6 @@ import { reloadOrgs } from '@/features/auth/session';
 import { joinSchema, type JoinValues } from '@/features/auth/forms';
 import { t } from '@/i18n';
 import { useIsOffline } from '@/lib/network';
-import { mockDecideJoinRequest } from '@/mocks/devtools';
 import { useSessionStore } from '@/store/session';
 import { spacing } from '@/theme';
 
@@ -58,7 +58,7 @@ export function JoinScreen() {
   const submit = () => void handleSubmit((v) => join.mutate(v))();
 
   const decide = async (id: string, decision: 'approve' | 'decline') => {
-    mockDecideJoinRequest(id, decision);
+    loadMockServer().mockDecideJoinRequest(id, decision);
     await requests.refetch();
   };
 

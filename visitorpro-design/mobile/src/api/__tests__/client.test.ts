@@ -193,8 +193,8 @@ describe('mock server: writes', () => {
     const again = await client.visits.checkIn('v_sana', {}, { idempotencyKey: 'same' });
     expect(again).toEqual(first);
     expect(first.inAt).toBe('2026-12-05T11:31:00.000Z');
-    // A new key is a new request, which now conflicts because the visitor is already on site.
-    await expectApiError(client.visits.checkIn('v_sana'), 'conflict', 409);
+    // A new key is a new request: the visitor is already on site (Milestone 8: its own code, so a queue treats it as done).
+    await expectApiError(client.visits.checkIn('v_sana'), 'already_checked_in', 409);
   });
 
   it('filters and searches visits, never returning a full ID number', async () => {

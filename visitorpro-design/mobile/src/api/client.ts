@@ -94,7 +94,10 @@ export function createApiClient(options: ApiClientOptions) {
       throw error;
     }
     if (res.status === 204) return undefined as T;
-    return (text ? await res.text() : await res.json()) as T;
+    const raw = await res.text();
+    if (text) return raw as T;
+    // 202 Accepted and other answers may come without a body.
+    return (raw ? JSON.parse(raw) : undefined) as T;
   }
 
   const get = <T>(path: string, query?: Query, opts?: RequestOptions) => send<T>('GET', path, { ...opts, query });
@@ -111,6 +114,8 @@ export function createApiClient(options: ApiClientOptions) {
       refresh: (refreshToken: string) => post<S.AuthTokens>('/auth/refresh', { refreshToken }, { auth: false }),
       logout: (refreshToken: string) => post<void>('/auth/logout', { refreshToken }, { org: false }),
       changePassword: (input: S.ChangePasswordInput) => post<void>('/auth/change-password', input, { org: false }),
+      forgotPassword: (input: S.ForgotPasswordInput) => post<void>('/auth/password/forgot', input, { auth: false }),
+      resetPassword: (input: S.ResetPasswordInput) => post<void>('/auth/password/reset', input, { auth: false }),
     },
     me: {
       get: () => get<S.User>('/me', undefined, { org: false }),

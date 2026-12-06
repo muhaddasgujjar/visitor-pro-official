@@ -55,7 +55,7 @@ describe('app start: restore the session and route by role', () => {
     const app = await startApp();
     expect(await screen.findByTestId('login-notice')).toHaveTextContent(/turned off your access/);
     expect(app.getPathname()).toBe('/login');
-    expect(secureStoreData.size).toBe(0);
+    expect([...secureStoreData.keys()].filter((k) => k !== 'vp.localDbKey')).toEqual([]);
   });
 
   it('signs out a member disabled while using the app', async () => {
@@ -74,7 +74,7 @@ describe('app start: restore the session and route by role', () => {
 
     expect(await screen.findByTestId('login-notice')).toHaveTextContent(/turned off your access/);
     expect(useSessionStore.getState().status).toBe('signedOut');
-    expect(secureStoreData.size).toBe(0);
+    expect([...secureStoreData.keys()].filter((k) => k !== 'vp.localDbKey')).toEqual([]);
   });
 });
 

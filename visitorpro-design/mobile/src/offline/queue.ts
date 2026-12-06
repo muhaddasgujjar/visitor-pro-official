@@ -8,7 +8,7 @@ import { queryClient } from '@/lib/queryClient';
 import { useSessionStore } from '@/store/session';
 
 import { openQueueDb } from './queueDb';
-import { sendItem } from './send';
+import { PhotoMissingError, sendItem } from './send';
 import type { EquipmentCreatePayload, EquipmentReturnPayload, NewQueueItem, QueueDb, QueueItem, QueueKind, RegisterPayload } from './types';
 
 /**
@@ -47,16 +47,39 @@ export const kindLabel: Record<QueueKind, TranslationKey> = {
 export async function enqueue(item: Omit<NewQueueItem, 'id' | 'userId'> & { userId?: string }): Promise<QueueItem> {
   const userId = item.userId ?? currentUserId();
   if (!userId) throw new Error('No signed-in user to queue for');
+  // A second tap on the same check-in or check-out while the first still waits adds nothing.
+  if (item.kind === 'checkIn' || item.kind === 'checkOut') {
+    const same = (await (await getDb()).all()).find((i) => i.userId === userId && i.kind === item.kind && i.visitId === item.visitId && i.status === 'pending');
+    if (same) return same;
+  }
   const saved = await (await getDb()).insert({ ...item, userId, id: newIdempotencyKey() });
   await reload();
   return saved;
 }
 
-/** A failed send that may work later: no connection, a server error, or an expired session. */
+/**
+ * A failed send that may work later: no connection, a server error, an expired session, or the rate
+ * limit. Anything else the phone cannot fix by waiting (a rejection, a photo file gone) fails the item,
+ * so one bad item never blocks the queue for ever.
+ */
 function isTransient(error: unknown): boolean {
+  if (error instanceof PhotoMissingError) return false;
   if (!(error instanceof ApiError)) return true;
-  return error.code === 'network' || error.code === 'unauthorized' || error.status >= 500;
+  return error.code === 'network' || error.code === 'unauthorized' || error.code === 'rate_limited' || error.status >= 500;
 }
+
+/**
+ * Conflict handling (Milestone 8): another phone already did what this item asks (the visitor was
+ * checked in or out at another gate while this one was offline). Nothing is lost, so the item is
+ * dropped as done and the user told, instead of showing as failed.
+ */
+function alreadyDone(item: QueueItem, error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  return (item.kind === 'checkIn' && error.code === 'already_checked_in') || (item.kind === 'checkOut' && error.code === 'already_checked_out');
+}
+
+/** Failed items that only failed because an earlier item for the same visit did. */
+const BLOCKED = 'blocked_by_earlier';
 
 /** The photo files an item keeps on the phone; they are deleted once it syncs or is discarded. */
 export function photosOf(item: Pick<QueueItem, 'kind' | 'payload'>): string[] {
@@ -103,10 +126,23 @@ export function flushQueue(): Promise<void> {
             await db.update(item.id, { attempts: item.attempts + 1 });
             break;
           }
-          const code = error instanceof ApiError ? error.code : 'unknown';
-          await db.update(item.id, { status: 'failed', attempts: item.attempts + 1, errorCode: code, errorMessage: friendlyMessage(error) });
-          notify(t('sync.rejected', { action: t(kindLabel[item.kind]), name: item.label, reason: friendlyMessage(error) }));
           touched.add(item.orgId);
+          if (alreadyDone(item, error)) {
+            await db.remove(item.id);
+            photosOf(item).forEach((uri) => dropPhoto(uri));
+            notify(t(item.kind === 'checkIn' ? 'sync.alreadyIn' : 'sync.alreadyOut', { name: item.label }));
+            continue;
+          }
+          const code = error instanceof PhotoMissingError ? 'photo_missing' : error instanceof ApiError ? error.code : 'unknown';
+          const reason = error instanceof PhotoMissingError ? t('sync.photoMissing') : friendlyMessage(error);
+          await db.update(item.id, { status: 'failed', attempts: item.attempts + 1, errorCode: code, errorMessage: reason });
+          // A check-out after a check-in that was not accepted would only fail too: hold it with that reason.
+          if (item.visitId) {
+            for (const later of (await db.all()).filter((i) => i.seq > item.seq && i.status === 'pending' && i.userId === item.userId && i.visitId === item.visitId)) {
+              await db.update(later.id, { status: 'failed', errorCode: BLOCKED, errorMessage: t('sync.blockedByEarlier', { action: t(kindLabel[item.kind]).toLowerCase() }) });
+            }
+          }
+          notify(t('sync.rejected', { action: t(kindLabel[item.kind]), name: item.label, reason }));
         }
         await reload();
       }
@@ -129,16 +165,31 @@ export function flushQueue(): Promise<void> {
  * rejection and would replay that answer.
  */
 export async function retryItem(id: string): Promise<void> {
-  await (await getDb()).update(id, { status: 'pending', errorCode: null, errorMessage: null, idempotencyKey: newIdempotencyKey() });
+  const db = await getDb();
+  const item = (await db.all()).find((i) => i.id === id);
+  await db.update(id, { status: 'pending', errorCode: null, errorMessage: null, idempotencyKey: newIdempotencyKey() });
+  // Items held back by this one go again after it (they were never sent, so they keep their keys).
+  if (item?.visitId) {
+    for (const held of (await db.all()).filter((i) => i.seq > item.seq && i.errorCode === BLOCKED && i.visitId === item.visitId)) {
+      await db.update(held.id, { status: 'pending', errorCode: null, errorMessage: null });
+    }
+  }
   await reload();
   await flushQueue();
 }
 
 /** Drops an item and the photos it kept on the phone. */
 export async function discardItem(id: string): Promise<void> {
-  const item = useQueueStore.getState().items.find((i) => i.id === id);
-  await (await getDb()).remove(id);
+  const db = await getDb();
+  const item = (await db.all()).find((i) => i.id === id);
+  await db.remove(id);
   if (item) photosOf(item).forEach((uri) => dropPhoto(uri));
+  // Items it held back are sent on their own merits (the visitor may have been checked in elsewhere).
+  if (item?.visitId) {
+    for (const held of (await db.all()).filter((i) => i.errorCode === BLOCKED && i.visitId === item.visitId)) {
+      await db.update(held.id, { status: 'pending', errorCode: null, errorMessage: null });
+    }
+  }
   await reload();
 }
 

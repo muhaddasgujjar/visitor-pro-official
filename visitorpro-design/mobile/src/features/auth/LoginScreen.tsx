@@ -3,15 +3,15 @@ import { useMutation } from '@tanstack/react-query';
 import { router, useCanGoBack, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { friendlyMessage, isApiError, usingMockApi } from '@/api';
+import { loadMockServer } from '@/api/mockServer';
 import { FormInput } from '@/components/form/FormInput';
 import { Banner, Button, Checkbox, Screen, Text } from '@/components/ui';
 import { t } from '@/i18n';
 import { canOpen, setPendingHref, useDeepLinkStore } from '@/lib/deepLink';
 import { useIsOffline } from '@/lib/network';
-import { MOCK_PASSWORD } from '@/mocks/db';
 import { useSessionStore } from '@/store/session';
 import { spacing } from '@/theme';
 
@@ -109,10 +109,17 @@ export function LoginScreen() {
         testID="login-password"
         onSubmitEditing={submit}
       />
-      <Checkbox label={t('login.keepSignedIn')} checked={keep} onChange={setKeep} />
+      <View style={styles.between}>
+        <Checkbox label={t('login.keepSignedIn')} checked={keep} onChange={setKeep} />
+        <Pressable accessibilityRole="link" onPress={() => router.push('/forgot-password')} hitSlop={8} style={styles.link} testID="login-forgot">
+          <Text variant="label" color="primaryDark">
+            {t('login.forgot')}
+          </Text>
+        </Pressable>
+      </View>
       {usingMockApi ? (
         <Text variant="caption" color="muted">
-          {t('login.demoHint', { password: MOCK_PASSWORD })}
+          {t('login.demoHint', { password: loadMockServer().MOCK_PASSWORD })}
         </Text>
       ) : null}
     </Screen>
@@ -122,4 +129,6 @@ export function LoginScreen() {
 const styles = StyleSheet.create({
   heading: { gap: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  link: { minHeight: 44, justifyContent: 'center' },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, flexWrap: 'wrap' },
 });
