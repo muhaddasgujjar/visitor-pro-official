@@ -25,7 +25,13 @@ export function Input({ label, hint, error, icon, onFocus, onBlur, style, ref, .
           {label}
         </Text>
       ) : null}
-      <View style={[styles.field, { borderColor }, focused && !error && styles.focusRing]}>
+      {/*
+        The ring changes only shadowOpacity. A shadowColor present on focus but absent otherwise made this
+        view switch between "stacking context" and not (ViewShadowNode.cpp), so iOS re-parented the native
+        text field on focus and whenever an error appeared, which dropped the keyboard after one character.
+        collapsable={false} keeps the view's native structure fixed whatever its style.
+      */}
+      <View collapsable={false} style={[styles.field, { borderColor }, styles.ring, focused && !error && styles.ringOn]}>
         {icon ? <Icon name={icon} size={20} color="muted" /> : null}
         <TextInput
           ref={ref}
@@ -71,12 +77,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.input,
     paddingHorizontal: spacing.lg,
   },
-  focusRing: {
+  ring: {
     shadowColor: colors.primary,
-    shadowOpacity: 0.14,
+    shadowOpacity: 0,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 0 },
   },
+  ringOn: { shadowOpacity: 0.14 },
   input: {
     flex: 1,
     minWidth: 0,

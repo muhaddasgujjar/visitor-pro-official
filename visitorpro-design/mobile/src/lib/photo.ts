@@ -42,9 +42,19 @@ export function compressPhoto(uri: string): Promise<EncodedPhoto> {
   return compressToLimit(uri, encodeOnDevice);
 }
 
-/** Reads a local file for upload. */
-export async function readPhoto(uri: string): Promise<Blob> {
-  return new Blob([await new File(uri).arrayBuffer()], { type: 'image/jpeg' });
+/**
+ * Reads a local file for upload, as a Blob React Native's fetch can send.
+ *
+ * Never `new Blob([arrayBuffer])`: React Native's Blob throws "Creating blobs from 'ArrayBuffer' and
+ * 'ArrayBufferView' are not supported" (Node's Blob accepts it, so tests passed while every photo
+ * upload failed on the phone). fetch() of the file:// URI gives a native-backed Blob instead.
+ */
+export async function readPhoto(uri: string, fetchFile: typeof fetch = fetch): Promise<Blob> {
+  if (!new File(uri).exists) throw new Error('The photo file is not on the phone');
+  const res = await fetchFile(uri);
+  const blob = await res.blob();
+  if (blob.size === 0) throw new Error('The photo file is empty');
+  return blob;
 }
 
 /**

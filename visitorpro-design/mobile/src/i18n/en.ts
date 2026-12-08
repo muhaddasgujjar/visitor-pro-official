@@ -265,6 +265,7 @@ export const en = {
   'errors.idempotencyKeyRequired': 'Something went wrong. Please try again.',
   'errors.wrongOrg': 'You are not a member of this organization.',
   'errors.unknown': 'Something went wrong. Please try again.',
+  'errors.photoUnreadable': 'The photo could not be read. Take it again and retry.',
 
   'validation.cnic': 'Enter the CNIC as 12345-1234567-1',
 

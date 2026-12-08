@@ -64,5 +64,7 @@ export function friendlyMessage(error: unknown): string {
     // Server messages for domain codes (e.g. watchlist_match) are already written for people.
     return key ? t(key) : error.message || t('errors.unknown');
   }
+  // A photo that could not be read for upload (src/offline/send.ts): say so, not "something went wrong".
+  if (error instanceof Error && error.name === 'PhotoMissingError') return t('errors.photoUnreadable');
   return t('errors.unknown');
 }
