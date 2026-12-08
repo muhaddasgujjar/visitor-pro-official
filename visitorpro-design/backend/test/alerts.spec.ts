@@ -1,15 +1,12 @@
 /** Alerts, push devices and push targets (B4). */
 import { randomUUID } from 'node:crypto';
 
-import { Push } from '../src/alerts/push';
 import { SEED, asTenant, freshOrg, sqlAs, startApp, type FreshOrg, type TestApp } from './helpers';
 
 let t: TestApp;
-let push: Push;
 
 beforeAll(async () => {
   t = await startApp();
-  push = t.app.get(Push);
 });
 afterAll(() => t.close());
 
@@ -109,10 +106,11 @@ describe('devices and push', () => {
       token: o.staff.token, org: o.orgId, body: { visitor: { name: 'Pushed Person', phone: '+92 300 1234567' }, purpose: 'x', consent: true },
     });
     expect(hit.body.code).toBe('watchlist_match');
-    const sent = (tok: string) => push.outbox.filter((p) => p.token === tok).map((p) => p.title);
+    await t.drain();
+    const sent = (tok: string) => t.pushes().filter((p) => p.token === tok).map((p) => p.title);
     expect(sent(guardPhone)).toEqual(['Watchlist match: Pushed Person']);
     expect(sent(staffPhone)).toEqual([]);
-    const pushed = push.outbox.find((p) => p.token === guardPhone)!;
+    const pushed = t.pushes().find((p) => p.token === guardPhone)!;
     expect(pushed.data).toMatchObject({ url: '/watchlist', orgId: o.orgId, type: 'watchlist', alertId: expect.any(String) });
   });
 

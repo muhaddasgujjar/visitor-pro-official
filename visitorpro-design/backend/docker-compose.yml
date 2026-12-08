@@ -6,6 +6,7 @@ x-db-urls: &db-urls
   DATABASE_ADMIN_URL: postgres://postgres:postgres@postgres:5432/postgres
   DATABASE_OWNER_URL: postgres://vp_owner:vp_owner_dev@postgres:5432/visitorpro
   DATABASE_URL: postgres://vp_app:vp_app_dev@postgres:5432/visitorpro
+  DATABASE_WORKER_URL: postgres://vp_worker:vp_worker_dev@postgres:5432/visitorpro
 
 services:
   postgres:
@@ -59,7 +60,7 @@ services:
       target: runtime
       additional_contexts:
         docs: ../docs
-    environment:
+    environment: &api-env
       DATABASE_URL: postgres://vp_app:vp_app_dev@postgres:5432/visitorpro
       REDIS_URL: redis://redis:6379
       NODE_ENV: development
@@ -78,6 +79,22 @@ services:
       # The app's web preview (expo start --web on port 8082) calls the API from the browser.
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8082}
     ports: ['3000:3000']
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      s3: { condition: service_started }
+
+  # B7: the outbox (messages, pushes, live events), alert sweeps, ID image retention, report clean-up.
+  worker:
+    build:
+      context: .
+      target: runtime
+      additional_contexts:
+        docs: ../docs
+    environment:
+      <<: *api-env
+      DATABASE_WORKER_URL: postgres://vp_worker:vp_worker_dev@postgres:5432/visitorpro
+    command: ['node', 'dist/src/worker/main.js']
     depends_on:
       db-init: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

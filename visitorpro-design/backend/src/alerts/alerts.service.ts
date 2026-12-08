@@ -93,7 +93,7 @@ export class AlertsService {
           returning id`)
       : await tx.execute(sql`insert into alerts (org_id, type, target_type, target_id, title, body, audience) values (${values}) returning id`);
     const id = rows[0] ? String(rows[0].id) : null;
-    if (id) await this.push.toMembers(tx, audience, a.title, a.body, { url: hrefForTarget(a.target), orgId, alertId: id, type: a.type });
+    if (id) await this.push.toMembers(tx, orgId, audience, a.title, a.body, { url: hrefForTarget(a.target), orgId, alertId: id, type: a.type });
     return id;
   }
 

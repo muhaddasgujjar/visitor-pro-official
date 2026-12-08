@@ -108,14 +108,14 @@ export class RequestsService {
         update requests set status = 'approved', visit_id = ${visitId}, decided_by = ${userId}, decided_at = now(), reason = ${reason || null}
         where org_id = ${orgId} and id = ${requestId}`);
       const time = expectedAt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: this.env.APP_TIMEZONE });
-      await this.push.toMembers(tx, 'visit.checkInOut', `Request approved: ${name}`, `Expected ${time}, pass ${pass.number}`, { url: `/visit/${visitId}`, orgId, type: 'request_decided' });
+      await this.push.toMembers(tx, orgId, 'visit.checkInOut', `Request approved: ${name}`, `Expected ${time}, pass ${pass.number}`, { url: `/visit/${visitId}`, orgId, type: 'request_decided' });
       await writeAudit(tx, { orgId, actorId: userId, action: 'request.approve', type: 'passes', targetType: 'request', targetId: requestId, summary: `${actor} approved the visit of ${name}` });
     } else {
-      await this.passes.messageVisitor('whatsapp', { phone, email: null }, `Your visit request to ${org} was declined: ${reason}`);
+      await this.passes.messageVisitor(tx, orgId, 'whatsapp', { phone, email: null }, `Your visit request to ${org} was declined: ${reason}`);
       await tx.execute(sql`
         update requests set status = 'declined', decided_by = ${userId}, decided_at = now(), reason = ${reason}
         where org_id = ${orgId} and id = ${requestId}`);
-      await this.push.toMembers(tx, 'visit.checkInOut', `Request declined: ${name}`, reason, { url: '/alerts', orgId, type: 'request_decided' });
+      await this.push.toMembers(tx, orgId, 'visit.checkInOut', `Request declined: ${name}`, reason, { url: '/alerts', orgId, type: 'request_decided' });
       await writeAudit(tx, { orgId, actorId: userId, action: 'request.decline', type: 'passes', targetType: 'request', targetId: requestId, summary: `${actor} declined the visit of ${name}` });
     }
     const [decided] = await this.find(tx, orgId, sql`r.id = ${requestId}`);

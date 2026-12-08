@@ -16,13 +16,28 @@ const schema = z
     DATABASE_URL: z.string().url(),
     /** Migrations and seed: role vp_owner, which owns the tables. */
     DATABASE_OWNER_URL: z.string().url().optional(),
+    /** The background worker (B7): role vp_worker. Only the worker process needs it. */
+    DATABASE_WORKER_URL: z.string().url().optional(),
     REDIS_URL: z.string().url(),
     JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
     /** Wraps per-organization keys and encrypts stored idempotent answers. */
     MASTER_KEY: base64Key,
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-    /** memory: kept for tests; console: printed to stdout for local development only. */
-    MAIL_TRANSPORT: z.enum(['memory', 'console']).default('memory'),
+    /**
+     * How email, SMS, WhatsApp and push leave: memory (kept for tests), console (printed to stdout,
+     * local development only) or live (Resend, Twilio and Expo's push service; production).
+     */
+    MAIL_TRANSPORT: z.enum(['memory', 'console', 'live']).default('memory'),
+    /** live transport: email through Resend. */
+    RESEND_API_KEY: z.string().min(1).optional(),
+    MAIL_FROM: z.string().min(3).optional(),
+    /** live transport: SMS and WhatsApp through Twilio. */
+    TWILIO_ACCOUNT_SID: z.string().min(1).optional(),
+    TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
+    TWILIO_SMS_FROM: z.string().min(1).optional(),
+    TWILIO_WHATSAPP_FROM: z.string().min(1).optional(),
+    /** live transport: Expo push. Optional (needed only when the Expo project enforces push security). */
+    EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
     /** Behind a proxy, the number of hops to trust for the client IP (rate limits). */
     TRUST_PROXY: z.coerce.number().int().min(0).default(0),
     /** Per-IP limits on the auth routes. Only the test suite turns them off (and tests them on their own). */
@@ -63,6 +78,14 @@ const schema = z
     }
     if (env.NODE_ENV === 'production' && env.MAIL_TRANSPORT === 'console') {
       ctx.addIssue({ code: 'custom', path: ['MAIL_TRANSPORT'], message: 'console mail prints reset links; not allowed in production' });
+    }
+    if (env.NODE_ENV === 'production' && env.MAIL_TRANSPORT === 'memory') {
+      ctx.addIssue({ code: 'custom', path: ['MAIL_TRANSPORT'], message: 'memory keeps messages in the process; production needs live' });
+    }
+    if (env.MAIL_TRANSPORT === 'live') {
+      for (const k of ['RESEND_API_KEY', 'MAIL_FROM', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_SMS_FROM', 'TWILIO_WHATSAPP_FROM'] as const) {
+        if (!env[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'is required when MAIL_TRANSPORT is live' });
+      }
     }
   });
 

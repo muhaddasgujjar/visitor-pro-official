@@ -1,27 +1,29 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 
-import { ENV, type Env } from '../config/env';
+import { MemoryTransport, TRANSPORT, type Transport } from '../delivery/transport';
 
 export type Mail = { to: string; subject: string; text: string; at: Date };
 
 /**
- * Outgoing email. B1 has two transports: memory (tests read the outbox) and console (local
- * development: the message goes straight to stdout, never through the logger, and env validation
- * refuses it in production). The real provider (Resend) is a BullMQ worker in B7.
+ * The password-reset email, sent by the API itself (it belongs to no organization, so it does not
+ * go through an organization's outbox). MAIL_TRANSPORT picks memory, console or live (Resend).
+ * Reset requests already answer 202 whatever happens, so a failed send is logged (without the
+ * address) and the person asks again.
  */
 @Injectable()
 export class Mailer {
-  readonly outbox: Mail[] = [];
+  private readonly log = new Logger('Mailer');
 
-  constructor(@Inject(ENV) private readonly env: Env) {}
+  constructor(@Inject(TRANSPORT) private readonly transport: Transport) {}
+
+  /** What the memory transport kept (tests read it). */
+  get outbox(): Mail[] {
+    if (!(this.transport instanceof MemoryTransport)) return [];
+    return this.transport.sent.flatMap((s) => (s.kind === 'email' ? [{ to: s.to, subject: s.subject, text: s.text, at: s.at }] : []));
+  }
 
   async send(to: string, subject: string, text: string): Promise<void> {
-    const mail = { to, subject, text, at: new Date() };
-    if (this.env.MAIL_TRANSPORT === 'console') {
-      process.stdout.write(`\n--- mail to ${to}: ${subject}\n${text}\n---\n`);
-      return;
-    }
-    this.outbox.push(mail);
-    if (this.outbox.length > 100) this.outbox.shift();
+    const r = await this.transport.email(to, subject, text);
+    if (!r.ok) this.log.warn(`A reset email was not sent: ${r.error}`);
   }
 }

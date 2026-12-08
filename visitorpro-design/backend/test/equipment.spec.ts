@@ -1,7 +1,6 @@
 /** Vehicle and equipment passes (B5), against Postgres and the S3 store. */
 import { randomUUID } from 'node:crypto';
 
-import { Push } from '../src/alerts/push';
 import { verifyQr } from '../src/keys/org-keys';
 import { SEED, asTenant, expectPgError, freshOrg, sqlAs, startApp, type FreshOrg, type TestApp } from './helpers';
 
@@ -206,9 +205,9 @@ describe('return check and re-open', () => {
     const short = { items: [{ itemId: a.id, qtyReturned: 4 }, { itemId: b.id, qtyReturned: 18 }], vehicleChecks: [true, true, true], note: '2 cables missing' };
     const issue = await t.call('POST', `/equipment/${p.id}/return-check`, { ...as(o, 'guard'), body: short });
     expect(issue.body).toMatchObject({ status: 'issue', note: '2 cables missing' });
-    const push = t.app.get(Push);
-    expect(push.outbox.filter((x) => x.token === adminPhone).map((x) => x.title)).toEqual([`Equipment mismatch on ${p.number}`]);
-    expect(push.outbox.filter((x) => x.token === guardPhone)).toEqual([]);
+    await t.drain();
+    expect(t.pushes().filter((x) => x.token === adminPhone).map((x) => x.title)).toEqual([`Equipment mismatch on ${p.number}`]);
+    expect(t.pushes().filter((x) => x.token === guardPhone)).toEqual([]);
 
     const guardReopen = await t.call('POST', `/equipment/${p.id}/reopen`, { ...as(o, 'guard'), body: { reason: 'Found them' } });
     expect(guardReopen.status).toBe(403);

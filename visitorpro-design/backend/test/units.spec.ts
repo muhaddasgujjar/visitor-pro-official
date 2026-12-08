@@ -2,6 +2,7 @@ import { decrypt, deriveKey, encrypt } from '../src/common/crypto';
 import { clampLimit } from '../src/common/http';
 import { scrub } from '../src/common/logger';
 import { loadEnv } from '../src/config/env';
+import { LiveTransport } from '../src/delivery/transport';
 
 describe('scrub (logs never hold personal data)', () => {
   it.each([
@@ -50,6 +51,17 @@ describe('environment', () => {
   it('refuses unsafe settings in production', () => {
     expect(() => loadEnv({ ...ok, NODE_ENV: 'production', MAIL_TRANSPORT: 'console' })).toThrow(/MAIL_TRANSPORT/);
     expect(() => loadEnv({ ...ok, NODE_ENV: 'production', RATE_LIMITS: 'off' })).toThrow(/RATE_LIMITS/);
+    expect(() => loadEnv({ ...ok, NODE_ENV: 'production', MAIL_TRANSPORT: 'memory' })).toThrow(/MAIL_TRANSPORT/);
+  });
+
+  it('needs every provider setting for the live transport', () => {
+    expect(() => loadEnv({ ...ok, MAIL_TRANSPORT: 'live' })).toThrow(/RESEND_API_KEY[\s\S]*TWILIO_WHATSAPP_FROM/);
+    const live = {
+      ...ok, MAIL_TRANSPORT: 'live', RESEND_API_KEY: 're_x', MAIL_FROM: 'VisitorPro <no-reply@example.com>',
+      TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 'tok', TWILIO_SMS_FROM: '+15550000000', TWILIO_WHATSAPP_FROM: '+15550000001',
+    };
+    expect(loadEnv(live).MAIL_TRANSPORT).toBe('live');
+    expect(loadEnv({ ...live, NODE_ENV: 'production' }).NODE_ENV).toBe('production');
   });
   it('reads CORS origins as an exact list, none by default, and refuses "*" or a path', () => {
     expect(loadEnv(ok).CORS_ORIGINS).toEqual([]);
@@ -62,5 +74,58 @@ describe('environment', () => {
 describe('page limit', () => {
   it('is held to 1..100 like the mock, 20 when missing or unreadable', () => {
     expect([clampLimit(undefined), clampLimit('abc'), clampLimit('0'), clampLimit('-5'), clampLimit('200'), clampLimit('35')]).toEqual([20, 20, 20, 1, 100, 35]);
+  });
+});
+
+describe('live transport (providers over HTTPS)', () => {
+  const env = loadEnv({
+    DATABASE_URL: 'postgres://vp_app:x@localhost/db', REDIS_URL: 'redis://localhost:6379', JWT_SECRET: 'x'.repeat(32),
+    MASTER_KEY: Buffer.alloc(32).toString('base64'), S3_ENDPOINT: 'http://localhost:8333', S3_BUCKET: 'visitorpro', S3_ACCESS_KEY: 'k', S3_SECRET_KEY: 's',
+    MAIL_TRANSPORT: 'live', RESEND_API_KEY: 're_test', MAIL_FROM: 'VisitorPro <no-reply@example.com>',
+    TWILIO_ACCOUNT_SID: 'AC123', TWILIO_AUTH_TOKEN: 'tok', TWILIO_SMS_FROM: '+15550000000', TWILIO_WHATSAPP_FROM: '+15550000001',
+  });
+  const calls: { url: string; init: RequestInit }[] = [];
+  const answer = (status: number, json: unknown = {}) =>
+    (async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), init: init ?? {} });
+      return new Response(JSON.stringify(json), { status });
+    }) as typeof fetch;
+
+  it('sends SMS and WhatsApp through Twilio; 4xx is permanent, 5xx and 429 are retried', async () => {
+    calls.length = 0;
+    expect(await new LiveTransport(env, answer(201)).sms('+92 300 1234567', 'Hi')).toEqual({ ok: true });
+    const { url, init } = calls[0]!;
+    expect(url).toBe('https://api.twilio.com/2010-04-01/Accounts/AC123/Messages.json');
+    expect(String(init.body)).toBe('From=%2B15550000000&To=%2B923001234567&Body=Hi');
+    expect((init.headers as Record<string, string>).Authorization).toBe(`Basic ${Buffer.from('AC123:tok').toString('base64')}`);
+    await new LiveTransport(env, answer(201)).whatsapp('+923001234567', 'Hi');
+    expect(String(calls[1]!.init.body)).toContain('From=whatsapp%3A%2B15550000001&To=whatsapp%3A%2B923001234567');
+    expect(await new LiveTransport(env, answer(400)).sms('+1', 'x')).toMatchObject({ ok: false, permanent: true });
+    expect(await new LiveTransport(env, answer(503)).sms('+1', 'x')).toMatchObject({ ok: false, permanent: false });
+    expect(await new LiveTransport(env, answer(429)).sms('+1', 'x')).toMatchObject({ ok: false, permanent: false });
+    const down = (async () => { throw new Error('ECONNRESET'); }) as typeof fetch;
+    expect(await new LiveTransport(env, down).email('a@example.com', 's', 't')).toMatchObject({ ok: false, permanent: false });
+  });
+
+  it('sends email through Resend', async () => {
+    calls.length = 0;
+    expect(await new LiveTransport(env, answer(200, { id: 'x' })).email('a@example.com', 'Subject', 'Text')).toEqual({ ok: true });
+    expect(calls[0]!.url).toBe('https://api.resend.com/emails');
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ from: 'VisitorPro <no-reply@example.com>', to: ['a@example.com'], subject: 'Subject', text: 'Text' });
+  });
+
+  it('pushes through Expo and reports tokens that are no longer registered', async () => {
+    calls.length = 0;
+    const tickets = { data: [{ status: 'ok' }, { status: 'error', details: { error: 'DeviceNotRegistered' } }] };
+    const data = { url: '/home', orgId: 'o' };
+    const res = await new LiveTransport(env, answer(200, tickets)).push([
+      { token: 'ExponentPushToken[a]', title: 't', body: 'b', data },
+      { token: 'ExponentPushToken[b]', title: 't', body: 'b', data },
+    ]);
+    expect(res).toEqual([
+      { token: 'ExponentPushToken[a]', ok: true, unregistered: false },
+      { token: 'ExponentPushToken[b]', ok: false, unregistered: true },
+    ]);
+    await expect(new LiveTransport(env, answer(500)).push([{ token: 'x', title: 't', body: 'b', data }])).rejects.toThrow(/500/);
   });
 });

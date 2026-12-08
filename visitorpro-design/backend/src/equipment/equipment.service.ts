@@ -5,7 +5,7 @@
  *
  * Behaviour follows the mock server (mobile src/mocks/handlers.ts): same checks in the same order,
  * same error codes. The driver's CNIC is protected like a visitor's ID number (contract section 9).
- * The end-of-day sweep for passes still out (`endOfDayFlaggedAt`) is a B7 job.
+ * The end-of-day sweep for passes still out (`endOfDayFlaggedAt`) runs in the worker (src/worker/sweeps.ts).
  */
 import { randomUUID } from 'node:crypto';
 

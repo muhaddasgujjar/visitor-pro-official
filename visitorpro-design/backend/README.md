@@ -13,13 +13,13 @@ Built so far:
   S3 bucket (SeaweedFS locally).
 - **B3:** pre-booking (`/invites`), pass list, counts and detail, the gate list for offline scanning
   (token hashes only), the organization's Ed25519 public keys by `kid`, scan, manual lookup by pass
-  number or one-time code, revoke and resend. Invite messages use `MAIL_TRANSPORT` (memory or
-  console) until the real WhatsApp, SMS and email workers arrive in B7. The seeded invite of Sana
+  number or one-time code, revoke and resend. Invite messages go out through the worker
+  (B7). The seeded invite of Sana
   Malik (VP-0472) has the mock's one-time code `482102`.
 - **B4:** visitor requests (approve books the visit and sends the pass; decline needs a reason),
   alerts by role with read state, push devices, watchlist (ID numbers encrypted, matched by keyed
   hash, shown masked), emergency roll call (start, mark safe with offline marks, alert security, end
-  with a summary). Pushes use `MAIL_TRANSPORT` until the Expo push worker in B7. The seed adds the
+  with a summary). Pushes go out through the worker (B7). The seed adds the
   mock's three pending requests and two alerts.
 - **B5:** vehicle and equipment passes (numbered, signed QR, driver CNIC encrypted with an audited
   reveal, entry and return photos per policy, partial returns, mismatch closes as Issue and alerts
@@ -29,7 +29,14 @@ Built so far:
   behind a signed URL) and the audit log (newest first, type filter, stable cursor paging, CSV
   export that is itself audited and safe to open in a spreadsheet).
 
-Every route in the spec is implemented as of B6. B7 adds the background workers (real WhatsApp, SMS, email and push delivery, scheduled jobs) and the WebSocket.
+- **B7:** the background worker (`npm run worker`; the `worker` service in Docker) and the live
+  WebSocket at `/v1/ws`. Messages to visitors, pushes and live events go through an outbox written in
+  the request's transaction; the worker delivers them with retries (WhatsApp falls back to SMS) and
+  runs the sweeps: overstay alerts, equipment still out at the end of the day, ID image retention
+  and report PDF clean-up. `MAIL_TRANSPORT=live` sends through Resend (email), Twilio (SMS and
+  WhatsApp) and Expo (push); it is required in production. See backend-contract section 13.
+
+Every route in the spec is implemented as of B6; B7 adds the worker and the WebSocket. B8 remains.
 
 ## Run everything in Docker
 

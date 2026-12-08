@@ -145,7 +145,7 @@ export class EmergencyService {
       total: rc.entries.length,
       notAccounted,
     };
-    await this.push.toMembers(tx, null, 'Emergency ended', `${accounted} of ${rc.entries.length} accounted for`, { url: '/home', orgId, type: 'emergency_ended' });
+    await this.push.toMembers(tx, orgId, null, 'Emergency ended', `${accounted} of ${rc.entries.length} accounted for`, { url: '/home', orgId, type: 'emergency_ended' });
     await writeAudit(tx, {
       orgId, actorId: userId, action: 'emergency.end', type: 'admin', targetType: 'emergency', targetId: ev.id,
       summary: `${firstName(name)} ended emergency roll call: ${accounted} of ${rc.entries.length} accounted for`,

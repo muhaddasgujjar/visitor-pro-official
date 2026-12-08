@@ -221,10 +221,38 @@ Structured JSON (pino). Never logged: request or response bodies, `Authorization
 passwords, tokens, reset links. Messages are scrubbed of emails, phone numbers and ID numbers. Each
 line carries a request id, method, route, status and duration, and the user id (opaque) when known.
 
-## 13. Real-time (B7)
+## 13. Real-time and the worker (B7)
 
 A WebSocket per organization (`/v1/ws`, the access token and `X-Org-Id` at connect) pushes
 `onsite.count`, `request.new` and `alert.new`. The app falls back to polling every 30 seconds.
+
+- **Sign-in.** The `Authorization: Bearer` and `X-Org-Id` headers on the upgrade request (the phone
+  app). A client that cannot set headers (a browser) sends `{"type":"auth","token","orgId"}` as its
+  first message within 10 seconds. Tokens never go in the URL. The same checks as a request: the
+  token, a live session, an active membership.
+- **Messages,** server to client only, JSON `{"type","data"}`:
+  - `ready` `{orgId, role}` once signed in, then `onsite.count` `{count}` with the current count;
+  - `onsite.count` `{count}` whenever someone is checked in or out (or registered on site);
+  - `request.new` `{requestId}` to roles that decide requests;
+  - `alert.new` `{alertId, type, title}` to the roles the alert is for (as in `GET /alerts`).
+- **Closing.** 4400 a bad first message, 4401 sign in again (bad or expired token, ended session,
+  member turned off), 4403 not a member of the organization, 4408 no sign-in within 10 seconds.
+  Checks run again every minute and the socket closes when the access token expires; the app
+  reconnects with a fresh token.
+- **Outbox.** Messages to visitors, pushes and live events are written to an outbox in the request's
+  own transaction (a failed request sends nothing) and delivered by the worker (`vp_worker`), with
+  retries (30 s doubling, at most an hour, six tries). Events are written by database triggers, so
+  every path that changes who is on site, adds a request or raises an alert sends one. The app role
+  can add outbox rows of its organization only and never read them.
+- **WhatsApp fallback.** A WhatsApp invite the provider refuses (or that fails six times) goes by SMS,
+  and the pass's `deliveredVia` becomes `sms`. The invite and resend answers name the channel the
+  message was queued on; with the memory and console transports numbers ending 0000 fail WhatsApp at
+  once, as in the mock, so those answers already say SMS.
+- **Sweeps** (per organization, under its row-level security): overstay alerts every minute (one per
+  visit, when the setting is on); equipment still out after the end of the day it was issued is
+  flagged with one `unreturned` alert for those who verify returns; ID images older than the
+  retention are deleted nightly at 02:00 and the visitor no longer points at them; report PDFs are
+  deleted after an hour.
 
 ## 14. Milestones
 
@@ -239,7 +267,7 @@ is implemented the server answers 404 `not_found` for it; the app runs against t
 | B4 | requests, alerts, devices, watchlist, emergency |
 | B5 | equipment (and the playbook seed) |
 | B6 | reports, audit |
-| B7 | workers and WebSocket |
+| B7 | workers and WebSocket (no new routes) |
 
 ## 15. Stack notes
 

@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
+import type { INestApplicationContext } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import Ajv2020 from 'ajv/dist/2020';
 import addFormats from 'ajv-formats';
@@ -10,6 +12,9 @@ import { createApp } from '../src/app';
 import { AuthService, type AuthResponse } from '../src/auth/auth.service';
 import { Mailer } from '../src/auth/mailer';
 import { loadEnv } from '../src/config/env';
+import { MemoryTransport, TRANSPORT, type PushData } from '../src/delivery/transport';
+import { OutboxWorker } from '../src/worker/outbox.worker';
+import { WorkerModule } from '../src/worker/worker.module';
 import { openapiDocument } from '../src/health/health.controller';
 import { SEED, SEED_PASSWORD } from '../scripts/seed';
 
@@ -100,12 +105,23 @@ export type TestApp = {
   mailer: Mailer;
   call: (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, opts?: Call) => Promise<request.Response>;
   signIn: (username: string, password?: string) => Promise<AuthResponse>;
+  /** The background worker, in this process (its schedule is not started: tests call drain). */
+  worker: INestApplicationContext;
+  /** Delivers everything due in the outbox. */
+  drain: () => Promise<void>;
+  /** Messages to visitors the worker sent (memory transport), oldest first. */
+  messages: () => { channel: 'whatsapp' | 'sms' | 'email'; to: string; text: string }[];
+  /** Pushes the worker sent, oldest first. */
+  pushes: () => { token: string; title: string; body: string; data: PushData }[];
   close: () => Promise<void>;
 };
 
 export async function startApp(overrides: Record<string, string> = {}): Promise<TestApp> {
-  const app = await createApp(loadEnv({ ...process.env, ...overrides }));
+  const env = loadEnv({ ...process.env, ...overrides });
+  const app = await createApp(env);
   await app.init();
+  const worker = await NestFactory.createApplicationContext(WorkerModule.forRoot(env), { logger: process.env.WORKER_LOGS ? ['error', 'warn'] : false });
+  const sent = (worker.get(TRANSPORT) as MemoryTransport).sent;
   const server = app.getHttpServer();
   const auth = app.get(AuthService);
 
@@ -129,7 +145,17 @@ export async function startApp(overrides: Record<string, string> = {}): Promise<
     call,
     // Signs in through the service, not the route: the route's rate limit is tested on its own.
     signIn: (username, password = SEED_PASSWORD) => auth.login({ username, password }),
-    close: () => app.close(),
+    worker,
+    drain: async () => {
+      const outbox = worker.get(OutboxWorker);
+      while ((await outbox.drain()) > 0);
+    },
+    messages: () => sent.flatMap((s) => (s.kind === 'push' ? [] : [{ channel: s.kind, to: s.to, text: s.text }])),
+    pushes: () => sent.flatMap((s) => (s.kind === 'push' ? [{ token: s.token, title: s.title, body: s.body, data: s.data }] : [])),
+    close: async () => {
+      await worker.close();
+      await app.close();
+    },
   };
 }
 

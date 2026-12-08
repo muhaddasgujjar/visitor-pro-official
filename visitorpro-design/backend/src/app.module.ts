@@ -8,6 +8,7 @@ import { Push } from './alerts/push';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
 import { Mailer } from './auth/mailer';
+import { TRANSPORT, transportFor } from './delivery/transport';
 import { TokensService } from './auth/tokens.service';
 import { pinoParams } from './common/logger';
 import { RedisService } from './common/redis.service';
@@ -23,6 +24,7 @@ import { FilesController, FilesService } from './files/files.controller';
 import { StorageService } from './files/storage.service';
 import { HealthController } from './health/health.controller';
 import { KeysService } from './keys/keys.service';
+import { LiveGateway } from './live/live.gateway';
 import { MeController } from './me/me.controller';
 import { MembersController } from './members/members.controller';
 import { MembersService } from './members/members.service';
@@ -49,6 +51,7 @@ export class AppModule {
         EquipmentController, ReportsController, AuditController],
       providers: [
         { provide: ENV, useValue: env },
+        { provide: TRANSPORT, useFactory: () => transportFor(env) },
         DbService,
         RedisService,
         TokensService,
@@ -72,6 +75,7 @@ export class AppModule {
         EquipmentService,
         ReportsService,
         AuditService,
+        LiveGateway,
         { provide: APP_INTERCEPTOR, useClass: ApiInterceptor },
         { provide: APP_FILTER, useClass: ErrorFilter },
       ],

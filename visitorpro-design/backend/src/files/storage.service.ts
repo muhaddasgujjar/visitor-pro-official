@@ -3,7 +3,9 @@
  * credentials: they get a URL signed for one object and one method that expires after 60 seconds.
  * Objects are stored under <org_id>/<key>, so a key from one organization never reaches another's file.
  */
-import { CreateBucketCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  CreateBucketCommand, DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 
@@ -94,5 +96,21 @@ export class StorageService implements OnModuleDestroy {
       if (status === 404 || (e as { name?: string }).name === 'NotFound') return false;
       throw e;
     }
+  }
+
+  /** Deletes a file (ID image retention, old report PDFs). Deleting a missing file is not an error. */
+  async remove(orgId: string, key: string): Promise<void> {
+    await this.ensureBucket();
+    await this.internal.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: this.objectKey(orgId, key) }));
+  }
+
+  /** Keys under a folder of the organization last changed before `before` (at most 1000 a call). */
+  async listOlder(orgId: string, folder: string, before: Date): Promise<string[]> {
+    await this.ensureBucket();
+    const prefix = this.objectKey(orgId, `${folder}/`);
+    const res = await this.internal.send(new ListObjectsV2Command({ Bucket: this.bucket, Prefix: prefix, MaxKeys: 1000 }));
+    return (res.Contents ?? [])
+      .filter((o) => o.Key && o.LastModified && o.LastModified < before)
+      .map((o) => o.Key!.slice(orgId.length + 1));
   }
 }

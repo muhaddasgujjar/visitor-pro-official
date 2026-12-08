@@ -52,6 +52,7 @@ jobs:
       DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
       DATABASE_OWNER_URL: postgres://vp_owner:vp_owner_ci@localhost:5432/visitorpro_test
       DATABASE_URL: postgres://vp_app:vp_app_ci@localhost:5432/visitorpro_test
+      DATABASE_WORKER_URL: postgres://vp_worker:vp_worker_ci@localhost:5432/visitorpro_test
       REDIS_URL: redis://localhost:6379/15
     steps:
       - uses: actions/checkout@v4

@@ -2,18 +2,15 @@
 import { randomUUID } from 'node:crypto';
 
 import { verifyQr } from '../src/keys/org-keys';
-import { Messenger } from '../src/passes/messenger';
 import { SEED_PASS_CODE } from '../scripts/seed';
 import { SEED, asTenant, freshOrg, sqlAs, startApp, type FreshOrg, type TestApp } from './helpers';
 
 let t: TestApp;
-let messenger: Messenger;
 let imran: string; // Crescent guard
 const crescent = SEED.orgs.crescent;
 
 beforeAll(async () => {
   t = await startApp();
-  messenger = t.app.get(Messenger);
   imran = (await t.signIn('imran.shah')).tokens.accessToken;
 });
 afterAll(() => t.close());
@@ -34,8 +31,9 @@ async function invite(who: Who, extra: Record<string, unknown> = {}) {
 }
 
 /** The one-time code in the last message sent to a phone or address. */
-function codeSentTo(to: string): string {
-  const msg = [...messenger.outbox].reverse().find((m) => m.to === to);
+async function codeSentTo(to: string): Promise<string> {
+  await t.drain();
+  const msg = [...t.messages()].reverse().find((m) => m.to === to);
   return /code (\d{6})/.exec(msg?.text ?? '')![1]!;
 }
 
@@ -47,7 +45,7 @@ describe('pre-booking', () => {
     expect(res.visit).toMatchObject({ status: 'expected', hostId: o.staff.id, hostName: 'Saad Staff', passNumber: res.pass.number });
     expect(res.pass).toMatchObject({ status: 'active', siteId: o.siteId });
     expect(res.deliveredVia).toBe('sms');
-    expect(codeSentTo(to)).toMatch(/^\d{6}$/);
+    expect((await codeSentTo(to))).toMatch(/^\d{6}$/);
 
     // The token verifies with the published key named in its header.
     const keys = await t.call('GET', '/passes/keys', as(o, 'guard'));
@@ -181,7 +179,7 @@ describe('scanning', () => {
     const lookup = (code: string) => t.call('POST', '/passes/lookup-code', { ...guard, body: { code, siteId: null } });
 
     expect((await lookup(inv.pass.number.toLowerCase())).body).toMatchObject({ result: 'valid', action: 'check_in', pass: { id: inv.pass.id } });
-    const code = codeSentTo(to);
+    const code = await codeSentTo(to);
     expect((await lookup(code)).body).toMatchObject({ result: 'valid', action: 'check_in', pass: { id: inv.pass.id } });
     await t.call('POST', `/visits/${inv.visit.id}/check-in`, { ...guard, body: {} });
     expect((await lookup(code)).body).toMatchObject({ result: 'used', action: null });
@@ -276,10 +274,10 @@ describe('revoke and resend', () => {
     const o = await freshOrg(t);
     const to = phone();
     const inv = await invite(as(o, 'staff'), { phone: to });
-    const oldCode = codeSentTo(to);
+    const oldCode = await codeSentTo(to);
     const res = await t.call('POST', `/passes/${inv.pass.id}/resend`, { ...as(o, 'guard'), body: { channel: 'whatsapp' } });
     expect(res.body).toMatchObject({ deliveredVia: 'whatsapp', pass: { id: inv.pass.id, deliveredVia: 'whatsapp' } });
-    const newCode = codeSentTo(to);
+    const newCode = await codeSentTo(to);
     const lookup = (code: string) => t.call('POST', '/passes/lookup-code', { ...as(o, 'guard'), body: { code, siteId: null } });
     if (newCode !== oldCode) expect((await lookup(oldCode)).body.result).toBe('not_found');
     expect((await lookup(newCode)).body).toMatchObject({ result: 'valid', pass: { id: inv.pass.id } });

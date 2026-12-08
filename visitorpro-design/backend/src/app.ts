@@ -6,6 +6,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { Logger } from 'nestjs-pino';
 
 import { AppModule } from './app.module';
+import { LiveGateway } from './live/live.gateway';
 import type { Env } from './config/env';
 
 /** Builds the API (used by main.ts and the tests). */
@@ -38,5 +39,7 @@ export async function createApp(env: Env): Promise<NestExpressApplication> {
     next();
   });
   app.enableShutdownHooks();
+  // The live WebSocket shares the HTTP server (contract section 13).
+  await app.get(LiveGateway).attach(app.getHttpServer());
   return app;
 }

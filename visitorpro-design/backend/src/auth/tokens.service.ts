@@ -11,7 +11,8 @@ export const REFRESH_TOKEN_DAYS = 30;
 const ISSUER = 'visitorpro';
 const AUDIENCE = 'visitorpro-app';
 
-export type AccessClaims = { userId: string; sessionId: string };
+/** exp (seconds) is set on verified tokens; signing ignores it. */
+export type AccessClaims = { userId: string; sessionId: string; exp?: number };
 
 /**
  * Access tokens: 15-minute JWTs (HS256) naming the user and the sign-in (session). Every request also
@@ -55,7 +56,7 @@ export class TokensService {
       if (head.alg !== 'HS256' || claims.iss !== ISSUER || claims.aud !== AUDIENCE) throw new Error('claims');
       if (typeof claims.exp !== 'number' || claims.exp <= now) throw new Error('expired');
       if (typeof claims.sub !== 'string' || typeof claims.sid !== 'string') throw new Error('claims');
-      return { userId: claims.sub, sessionId: claims.sid };
+      return { userId: claims.sub, sessionId: claims.sid, exp: claims.exp };
     } catch {
       throw err.unauthorized();
     }

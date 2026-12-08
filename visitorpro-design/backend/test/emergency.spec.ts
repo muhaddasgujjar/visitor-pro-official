@@ -1,7 +1,6 @@
 /** Emergency roll call (B4). */
 import { randomUUID } from 'node:crypto';
 
-import { Push } from '../src/alerts/push';
 import { freshOrg, sqlAs, startApp, type FreshOrg, type TestApp } from './helpers';
 
 let t: TestApp;
@@ -46,7 +45,8 @@ it('runs a roll call from start to summary', async () => {
   expect(again.body.eventId).toBe(started.body.eventId);
   const alerts = await sqlAs('owner', (c) => c.query("select title from alerts where org_id = $1 and type = 'emergency'", [o.orgId]));
   expect(alerts.rows).toEqual([{ title: 'Emergency mode started' }]);
-  expect(t.app.get(Push).outbox.filter((p) => p.token === phone).map((p) => p.data.url)).toEqual(['/emergency']);
+  await t.drain();
+  expect(t.pushes().filter((p) => p.token === phone).map((p) => p.data.url)).toEqual(['/emergency']);
 
   // Marks: the newest by the phone's time wins, so an older offline mark arriving late changes nothing.
   const [a, b] = visits as [string, string];

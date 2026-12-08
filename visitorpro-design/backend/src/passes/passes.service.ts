@@ -319,14 +319,14 @@ export class PassesService {
 
   /** Sends a message about a pass and records the channel actually used (WhatsApp falls back to SMS). */
   async deliver(tx: Tx, orgId: string, passId: string, channel: Channel, to: { phone: string; email: string | null }, text: string): Promise<Channel> {
-    const deliveredVia = await this.messenger.send(channel, to, text);
+    const deliveredVia = await this.messenger.send(tx, orgId, channel, to, text, passId);
     await tx.execute(sql`update passes set delivered_via = ${deliveredVia} where org_id = ${orgId} and id = ${passId}`);
     return deliveredVia;
   }
 
   /** A message to a visitor about no pass in particular (a declined request). */
-  messageVisitor(channel: Channel, to: { phone: string; email: string | null }, text: string): Promise<Channel> {
-    return this.messenger.send(channel, to, text);
+  messageVisitor(tx: Tx, orgId: string, channel: Channel, to: { phone: string; email: string | null }, text: string): Promise<Channel> {
+    return this.messenger.send(tx, orgId, channel, to, text);
   }
 
   async orgName(tx: Tx, orgId: string): Promise<string> {
