@@ -2,6 +2,9 @@ import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 
+import { AlertsController, DevicesController } from './alerts/alerts.controller';
+import { AlertsService } from './alerts/alerts.service';
+import { Push } from './alerts/push';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
 import { Mailer } from './auth/mailer';
@@ -13,6 +16,7 @@ import { ApiInterceptor } from './context/api.interceptor';
 import { ErrorFilter } from './context/error.filter';
 import { IdempotencyService } from './context/idempotency.service';
 import { DbService } from './db/db.service';
+import { EmergencyController, EmergencyService } from './emergency/emergency.service';
 import { FilesController, FilesService } from './files/files.controller';
 import { StorageService } from './files/storage.service';
 import { HealthController } from './health/health.controller';
@@ -25,9 +29,11 @@ import { OrgsService } from './orgs/orgs.service';
 import { Messenger } from './passes/messenger';
 import { PassesController } from './passes/passes.controller';
 import { PassesService } from './passes/passes.service';
+import { RequestsController, RequestsService } from './requests/requests.service';
 import { SettingsController, SettingsService } from './settings/settings.controller';
 import { VisitsController } from './visits/visits.controller';
 import { VisitsService } from './visits/visits.service';
+import { WatchlistController, WatchlistService } from './watchlist/watchlist.service';
 
 @Module({})
 export class AppModule {
@@ -35,7 +41,8 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [LoggerModule.forRoot(pinoParams(env.LOG_LEVEL))],
-      controllers: [HealthController, AuthController, MeController, OrgsController, MembersController, SettingsController, VisitsController, FilesController, PassesController],
+      controllers: [HealthController, AuthController, MeController, OrgsController, MembersController, SettingsController, VisitsController, FilesController, PassesController,
+        RequestsController, AlertsController, DevicesController, WatchlistController, EmergencyController],
       providers: [
         { provide: ENV, useValue: env },
         DbService,
@@ -53,6 +60,11 @@ export class AppModule {
         FilesService,
         Messenger,
         PassesService,
+        Push,
+        AlertsService,
+        RequestsService,
+        WatchlistService,
+        EmergencyService,
         { provide: APP_INTERCEPTOR, useClass: ApiInterceptor },
         { provide: APP_FILTER, useClass: ErrorFilter },
       ],

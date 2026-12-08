@@ -16,6 +16,11 @@ Built so far:
   number or one-time code, revoke and resend. Invite messages use `MAIL_TRANSPORT` (memory or
   console) until the real WhatsApp, SMS and email workers arrive in B7. The seeded invite of Sana
   Malik (VP-0472) has the mock's one-time code `482102`.
+- **B4:** visitor requests (approve books the visit and sends the pass; decline needs a reason),
+  alerts by role with read state, push devices, watchlist (ID numbers encrypted, matched by keyed
+  hash, shown masked), emergency roll call (start, mark safe with offline marks, alert security, end
+  with a summary). Pushes use `MAIL_TRANSPORT` until the Expo push worker in B7. The seed adds the
+  mock's three pending requests and two alerts.
 
 Later routes answer 404 `not_found` until their milestone (see `x-milestone` in the spec).
 

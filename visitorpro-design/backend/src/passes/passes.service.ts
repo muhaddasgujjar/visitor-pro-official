@@ -11,6 +11,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 
+import { AlertsService } from '../alerts/alerts.service';
 import { writeAudit } from '../common/audit';
 import { sha256Hex } from '../common/crypto';
 import { err } from '../common/errors';
@@ -40,6 +41,7 @@ import {
   type PassFilter,
   type PassListItem,
   type PassRow,
+  type IssuePassInput,
 } from './passes.sql';
 
 /** Early arrivals (UC-06): a pass scans as valid this long before its window opens (mock EARLY_ARRIVAL_MS). */
@@ -96,6 +98,7 @@ export class PassesService {
     @Inject(KeysService) private readonly keys: KeysService,
     @Inject(VisitsService) private readonly visits: VisitsService,
     @Inject(Messenger) private readonly messenger: Messenger,
+    @Inject(AlertsService) private readonly alerts: AlertsService,
   ) {}
 
   // ----- pre-booking -----
@@ -125,10 +128,9 @@ export class PassesService {
     await tx.execute(sql`
       insert into visits (id, org_id, visitor_id, host_id, registered_by, site_id, purpose, status, expected_at, email)
       values (${visitId}, ${orgId}, ${String(visitor.rows[0]!.id)}, ${hostId}, ${userId}, ${siteId}, ${b.purpose}, 'expected', ${expectedAt}, ${email || null})`);
-    const code = await this.freshCode(tx, orgId);
-    const pass = await issuePass(tx, this.keys, { orgId, visitId, siteId, validFrom: expectedAt, userId, oneTimeCodeHash: this.keys.passCodeHash(orgId, code) });
-
-    const deliveredVia = await this.deliver(tx, orgId, pass, code, b.channel, { phone: b.phone ?? '', email: email || null });
+    const { pass, code } = await this.issueWithCode(tx, { orgId, visitId, siteId, validFrom: expectedAt, userId });
+    const text = `Your visitor pass ${pass.number} for ${await this.orgName(tx, orgId)}. Show the QR code at the gate, or give the code ${code}.`;
+    const deliveredVia = await this.deliver(tx, orgId, pass.id, b.channel, { phone: b.phone ?? '', email: email || null }, text);
     await writeAudit(tx, {
       orgId, actorId: userId, action: 'pass.issue', type: 'passes', targetType: 'pass', targetId: pass.id,
       summary: `${firstName(await this.visits.userName(tx, userId))} issued pass ${pass.number} to ${b.name}`,
@@ -267,7 +269,8 @@ export class PassesService {
     if (!resendChannelsOf(p.visitStoredStatus, p.email).includes(channel)) throw err.validation('There is no email address for this visitor');
     const code = await this.freshCode(tx, orgId);
     await tx.execute(sql`update passes set one_time_code_hash = ${this.keys.passCodeHash(orgId, code)} where org_id = ${orgId} and id = ${p.id}`);
-    const deliveredVia = await this.deliver(tx, orgId, toPass(p), code, channel, { phone: p.visitorPhone, email: p.email });
+    const text = `Your visitor pass ${p.number} for ${await this.orgName(tx, orgId)}. Show the QR code at the gate, or give the code ${code}.`;
+    const deliveredVia = await this.deliver(tx, orgId, p.id, channel, { phone: p.visitorPhone, email: p.email }, text);
     await writeAudit(tx, {
       orgId, actorId: userId, action: 'pass.resend', type: 'passes', targetType: 'pass', targetId: p.id,
       summary: `${firstName(await this.visits.userName(tx, userId))} resent pass ${p.number} to ${p.visitorName} by ${CHANNEL_NAME[deliveredVia]}`,
@@ -307,14 +310,28 @@ export class PassesService {
     throw new Error('Could not make a unique pass code');
   }
 
-  /** Sends the invite and records the channel actually used (WhatsApp falls back to SMS). */
-  private async deliver(tx: Tx, orgId: string, pass: Pass, code: string, channel: Channel, to: { phone: string; email: string | null }): Promise<Channel> {
-    const { rows } = await tx.execute(sql`select name from organizations where id = ${orgId}`);
-    const org = String(rows[0]?.name ?? 'VisitorPro');
-    const text = `Your visitor pass ${pass.number} for ${org}. Show the QR code at the gate, or give the code ${code}.`;
+  /** An expected visit's pass with a fresh one-time code (invites, approved requests). Only the code's hash is stored. */
+  async issueWithCode(tx: Tx, input: Omit<IssuePassInput, 'oneTimeCodeHash'>): Promise<{ pass: Pass; code: string }> {
+    const code = await this.freshCode(tx, input.orgId);
+    const pass = await issuePass(tx, this.keys, { ...input, oneTimeCodeHash: this.keys.passCodeHash(input.orgId, code) });
+    return { pass, code };
+  }
+
+  /** Sends a message about a pass and records the channel actually used (WhatsApp falls back to SMS). */
+  async deliver(tx: Tx, orgId: string, passId: string, channel: Channel, to: { phone: string; email: string | null }, text: string): Promise<Channel> {
     const deliveredVia = await this.messenger.send(channel, to, text);
-    await tx.execute(sql`update passes set delivered_via = ${deliveredVia} where org_id = ${orgId} and id = ${pass.id}`);
+    await tx.execute(sql`update passes set delivered_via = ${deliveredVia} where org_id = ${orgId} and id = ${passId}`);
     return deliveredVia;
+  }
+
+  /** A message to a visitor about no pass in particular (a declined request). */
+  messageVisitor(channel: Channel, to: { phone: string; email: string | null }, text: string): Promise<Channel> {
+    return this.messenger.send(channel, to, text);
+  }
+
+  async orgName(tx: Tx, orgId: string): Promise<string> {
+    const { rows } = await tx.execute(sql`select name from organizations where id = ${orgId}`);
+    return String(rows[0]?.name ?? 'VisitorPro');
   }
 
   /**
@@ -344,11 +361,10 @@ export class PassesService {
     if (r.blockedBy !== 'watchlist' || !v) return r;
     const { orgId, userId } = this.db.orgCtx();
     const scanner = firstName(await this.visits.userName(tx, userId));
-    await tx.execute(sql`
-      insert into alerts (org_id, type, target_type, target_id, title, body)
-      select ${orgId}, 'watchlist', 'visit', ${v.id}, ${`Watchlist match at the gate: ${v.visitor.name}`},
-             ${`${scanner} scanned the pass of a visitor on the watchlist.`}
-      where not exists (select 1 from alerts where org_id = ${orgId} and type = 'watchlist' and target_type = 'visit' and target_id = ${v.id})`);
+    await this.alerts.raise(tx, orgId, {
+      type: 'watchlist', target: { type: 'visit', id: v.id }, once: true,
+      title: `Watchlist match at the gate: ${v.visitor.name}`, body: `${scanner} scanned the pass of a visitor on the watchlist.`,
+    });
     return r;
   }
 }

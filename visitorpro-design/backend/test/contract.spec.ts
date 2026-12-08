@@ -9,11 +9,11 @@ import { parse as parseYaml } from 'yaml';
 import { readFileSync } from 'node:fs';
 
 import { openapiDocument, openapiPath } from '../src/health/health.controller';
-import { freshOrg, newAccount, startApp, touched, type TestApp } from './helpers';
+import { freshOrg, newAccount, sqlAs, startApp, touched, type TestApp } from './helpers';
 
 type Spec = { paths: Record<string, Record<string, { 'x-milestone'?: string }>> };
 const spec = openapiDocument() as Spec;
-const IMPLEMENTED = ['B1', 'B2', 'B3'];
+const IMPLEMENTED = ['B1', 'B2', 'B3', 'B4'];
 const implementedOps = Object.entries(spec.paths).flatMap(([path, ops]) =>
   Object.entries(ops)
     .filter(([, op]) => typeof op === 'object' && op && IMPLEMENTED.includes(op['x-milestone'] ?? ''))
@@ -100,6 +100,30 @@ it('answers every implemented route as the contract says', async () => {
   await t.call('POST', '/passes/lookup-code', { ...guard, body: { code: invite.body.pass.number, siteId: o.siteId } });
   await t.call('POST', `/passes/${passId}/resend`, { ...staff, body: { channel: 'whatsapp' } });
   await t.call('POST', `/passes/${passId}/revoke`, { ...staff, body: { reason: 'Meeting cancelled' } });
+  // B4: requests, alerts, devices, watchlist, emergency.
+  const requestId = randomUUID();
+  await sqlAs('owner', (c) =>
+    c.query(`insert into requests (id, org_id, site_id, host_name, visitor_name, phone, purpose, expected_at) values ($1, $2, $3, 'Desk', 'Contract Caller', '+92 300 1112223', 'Demo', now() + interval '2 hours')`,
+      [requestId, o.orgId, o.siteId]),
+  );
+  await t.call('GET', '/requests', admin);
+  const approved = await t.call('POST', `/requests/${requestId}/decision`, { ...admin, body: { decision: 'approve' } });
+  await t.call('POST', `/visits/${approved.body.visitId}/check-in`, { ...guard, body: {} });
+  await t.call('POST', '/devices', { token: o.guard.token, body: { token: `ExponentPushToken[${randomUUID()}]`, platform: 'ios' } });
+  await t.call('DELETE', `/devices/${encodeURIComponent('ExponentPushToken[gone]')}`, { token: o.guard.token });
+  const entry = await t.call('POST', '/watchlist', { ...admin, body: { name: 'Contract Banned', reason: 'banned' } });
+  await t.call('GET', '/watchlist', admin);
+  await t.call('DELETE', `/watchlist/${entry.body.id}`, admin);
+  await t.call('GET', '/emergency', guard);
+  await t.call('POST', '/emergency/start', guard);
+  await t.call('GET', '/emergency/roll-call', guard);
+  await t.call('POST', '/emergency/mark-safe', { ...guard, body: { visitId: approved.body.visitId, safe: true } });
+  await t.call('POST', '/emergency/alert-security', staff);
+  await t.call('POST', '/emergency/end', admin);
+  const alerts = await t.call('GET', '/alerts', guard);
+  await t.call('GET', '/alerts/count', guard);
+  await t.call('POST', `/alerts/${alerts.body.items[0].id}/read`, guard);
+  await t.call('POST', '/alerts/read-all', guard);
   expect([...touched].sort()).toEqual(expect.arrayContaining([...implementedOps].sort()));
 });
 
@@ -107,7 +131,7 @@ it('answers unknown routes, routes of later milestones and bad JSON with {code, 
   const server = t.app.getHttpServer();
   const unknown = await request(server).get('/v1/nothing-here');
   expect([unknown.status, unknown.body]).toEqual([404, { code: 'not_found', message: 'Not found' }]);
-  const later = await request(server).get('/v1/requests').set('Authorization', `Bearer ${(await t.signIn('sara.qureshi')).tokens.accessToken}`);
+  const later = await request(server).get('/v1/equipment').set('Authorization', `Bearer ${(await t.signIn('sara.qureshi')).tokens.accessToken}`);
   expect([later.status, later.body.code]).toEqual([404, 'not_found']);
   const badJson = await request(server).post('/v1/auth/login').set('Content-Type', 'application/json').set('Idempotency-Key', randomUUID()).send('{"username":');
   expect([badJson.status, badJson.body.code]).toEqual([400, 'validation']);

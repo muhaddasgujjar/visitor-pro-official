@@ -18,6 +18,8 @@ import { can, grantFor, roles } from '../common/permissions';
 import { ENV, type Env } from '../config/env';
 import { DbService, isUuid, type Tx } from '../db/db.service';
 import { StorageService } from '../files/storage.service';
+import { reasonText } from '../watchlist/watchlist.service';
+import { AlertsService } from '../alerts/alerts.service';
 import { KeysService } from '../keys/keys.service';
 import { findPasses, issuePass, toPass, type Pass } from '../passes/passes.sql';
 import {
@@ -84,13 +86,6 @@ const roleList = (keep: (r: (typeof roles)[number]) => boolean) => sql`(${sql.jo
 const HOST_ROLES = roleList((r) => can(r, 'request.decide'));
 const ON_DUTY_ROLES = roleList((r) => !can(r, 'org.manage'));
 
-const WATCH_REASONS: Record<string, string> = {
-  banned: 'Banned by management',
-  failed_id: 'Failed ID check',
-  safety: 'Safety incident',
-  other: 'Other',
-};
-
 type VisitEvent = { type: string; at: string; byName: string | null; syncedAt: string | null; gateName?: string | null };
 
 /** A local time sent by the phone: kept when it is a real time and not in the future (mock localTime). */
@@ -118,6 +113,7 @@ export class VisitsService {
     @Inject(KeysService) private readonly keys: KeysService,
     @Inject(StorageService) private readonly storage: StorageService,
     @Inject(ENV) private readonly env: Env,
+    @Inject(AlertsService) private readonly alerts: AlertsService,
   ) {}
 
   private today(column: ReturnType<typeof sql>) {
@@ -270,9 +266,7 @@ export class VisitsService {
       if (hit && !note) {
         // The alert must outlive this request, which fails: it is written in its own transaction.
         await this.db.withScope({ userId, orgId }, (alertTx) =>
-          alertTx.execute(sql`
-            insert into alerts (org_id, type, target_type, target_id, title, body, audience)
-            values (${orgId}, 'watchlist', 'watchlist', ${hit.id}, ${`Watchlist match: ${name}`}, ${hit.reason}, 'watchlist.override')`),
+          this.alerts.raise(alertTx, orgId, { type: 'watchlist', target: { type: 'watchlist', id: hit.id }, title: `Watchlist match: ${name}`, body: hit.reason, audience: 'watchlist.override' }),
         );
         throw new AppError(409, 'watchlist_match', `${name} matches the watchlist: ${hit.reason}`);
       }
@@ -414,8 +408,7 @@ export class VisitsService {
       order by created_at limit 1`);
     const r = rows[0];
     if (!r) return null;
-    const code = String(r.reason_code);
-    return { id: String(r.id), reason: code === 'other' && r.note ? String(r.note) : (WATCH_REASONS[code] ?? code) };
+    return { id: String(r.id), reason: reasonText(String(r.reason_code), (r.note as string | null) ?? null) };
   }
 
   /** Hosts are active admins and staff of the organization. */

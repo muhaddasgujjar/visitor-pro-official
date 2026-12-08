@@ -41,6 +41,12 @@ export const SEED = {
     usman: 'c4000000-0000-4000-8000-000000000004',
     hira: 'c4000000-0000-4000-8000-000000000005',
   },
+  /** Pending visitor requests of Crescent Tech Park, as in the mock (B4). */
+  requests: {
+    farhan: 'c5000000-0000-4000-8000-000000000001',
+    nadia: 'c5000000-0000-4000-8000-000000000002',
+    tariq: 'c5000000-0000-4000-8000-000000000003',
+  },
 } as const;
 
 /** ID numbers of the sample visitors and watchlist (fictional), so tests can match them. */
@@ -124,6 +130,7 @@ export async function seed(ownerUrl: string): Promise<void> {
     const keys = new OrgKeys(masterKey);
     await seedVisits(client, keys);
     await seedPassCodes(client, keys);
+    await seedRequestsAndAlerts(client);
     await client.query('commit');
   } catch (e) {
     await client.query('rollback');
@@ -236,6 +243,34 @@ async function seedPassCodes(client: PoolClient, keys: OrgKeys): Promise<void> {
   await client.query(
     `update passes set one_time_code_hash = $1 where org_id = $2 and number = 'VP-0472' and one_time_code_hash is null`,
     [keys.passCodeHash(org, SEED_PASS_CODE), org],
+  );
+}
+
+/**
+ * Crescent's pending requests and alerts (B4), as in the mock: times later today, relative to the seed
+ * run. Only when the organization has no requests yet, so it also fills databases seeded before B4.
+ */
+async function seedRequestsAndAlerts(client: PoolClient): Promise<void> {
+  const org = orgs.crescent;
+  const existing = await client.query('select 1 from requests where org_id = $1 limit 1', [org]);
+  if (existing.rowCount) return;
+  const rows: [string, string, string, string, string | null, string, number, string][] = [
+    [SEED.requests.farhan, 'Farhan Qadir', 'Zenith Audit', 'Audit meeting', users.maryam, 'Maryam Noor', 5, '+92 300 4440001'],
+    [SEED.requests.nadia, 'Nadia Iqbal', 'Pine Labs', 'Product demo', users.hamza, 'Hamza Ali', 3, '+92 300 4440002'],
+    [SEED.requests.tariq, 'Tariq Mehmood', 'Apex Couriers', 'Delivery', null, 'Store office', 4, '+92 300 4440003'],
+  ];
+  for (const [i, [id, name, company, purpose, hostId, hostName, inHours, phone]] of rows.entries()) {
+    await client.query(
+      `insert into requests (id, org_id, host_id, host_name, site_id, visitor_name, phone, company, purpose, expected_at, requested_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + make_interval(hours => $10), now() - make_interval(hours => $11))`,
+      [id, org, hostId, hostName, sites.main, name, phone, company, purpose, inHours, 1 + i],
+    );
+  }
+  await client.query(
+    `insert into alerts (org_id, type, target_type, target_id, title, body, audience, at) values
+       ($1, 'overstay', 'visit', $2, 'Bilal Ahmed overstayed', 'The pass expired and the visitor is still on site.', null, now() - interval '1 hour'),
+       ($1, 'request', 'requests', null, '3 visitor requests', 'Waiting for approval.', 'request.decide', now() - interval '2 hours')`,
+    [org, SEED.visits.bilal],
   );
 }
 

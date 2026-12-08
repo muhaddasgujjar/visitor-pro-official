@@ -15,6 +15,13 @@
       "when": 1765200000000,
       "tag": "0001_visits",
       "breakpoints": false
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1765300000000,
+      "tag": "0002_requests_alerts",
+      "breakpoints": false
     }
   ]
 }

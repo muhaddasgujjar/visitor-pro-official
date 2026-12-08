@@ -155,6 +155,23 @@ B2 already issues the walk-in pass with a signed token (below); the pass routes 
   `wrong_site`, `valid` with `check_out` (visitor on site), `expired`, `not_yet_valid` (more than two
   hours early), `valid` with `check_in`.
 
+## 10a. Requests, alerts, push and emergency (B4)
+
+- **Requests** come from the visitor link (not this API yet). Roles with `request.decide` see pending
+  ones, soonest first. Approving books an expected visit, issues its pass with a one-time code, sends it
+  to the visitor by WhatsApp (SMS fallback) and pushes to the gate; declining needs a reason, which the
+  visitor is sent. A second decision is 409 `conflict` (the row is locked, so two hosts cannot both win).
+- **Alerts** have an audience: a permission action, or none for everyone. A member sees alerts whose
+  audience their role is allowed, and has their own read state. Raising an alert pushes it to the phones
+  of the members it is for (`data.url` as in the app's `alertLinks.ts`).
+- **Push devices** (`account.devices`): a token belongs to one account; registering it again from
+  another account moves it. Tokens of other members are read only through
+  `account.org_push_targets(roles)`, for active members of the request's organization, by a member of
+  it. Until B7, pushes go to the memory or console transport.
+- **Emergency**: one at a time per organization (a second start returns the running one). The roll
+  call is everyone on site now. The newest mark by the phone's `at` wins; a mark for an ended emergency
+  is 409 `emergency_ended`. "Security alerted" is for roles with `emergency.start`.
+
 ## 11. Audit
 
 Sensitive actions write an `audit_log` row in the same transaction: `id.view` (type `id_access`),

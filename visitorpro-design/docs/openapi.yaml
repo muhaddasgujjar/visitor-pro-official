@@ -2166,6 +2166,7 @@ components:
     RequestStatus: { type: string, enum: [pending, approved, declined] }
     VisitorRequest:
       type: object
+      unevaluatedProperties: false
       required: [id, visitId, visitorName, company, purpose, hostName, expectedAt, requestedAt, status, decidedByName, decidedAt, reason, passNumber]
       properties:
         id: { type: string }
@@ -2183,6 +2184,7 @@ components:
         passNumber: { type: [string, 'null'] }
     RequestPage:
       type: object
+      unevaluatedProperties: false
       required: [items, nextCursor]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/VisitorRequest' } }
@@ -2196,6 +2198,7 @@ components:
     AlertType: { type: string, enum: [overstay, watchlist, mismatch, emergency, request, unreturned] }
     Alert:
       type: object
+      unevaluatedProperties: false
       required: [id, type, targetId, target, title, body, at, readAt]
       properties:
         id: { type: string }
@@ -2203,6 +2206,7 @@ components:
         targetId: { type: string }
         target:
           type: object
+          unevaluatedProperties: false
           required: [type, id]
           properties:
             type: { type: string, enum: [visit, pass, equipment, emergency, requests, watchlist] }
@@ -2213,12 +2217,14 @@ components:
         readAt: { $ref: '#/components/schemas/NullableDateTime' }
     AlertPage:
       type: object
+      unevaluatedProperties: false
       required: [items, nextCursor]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/Alert' } }
         nextCursor: { type: [string, 'null'] }
     AlertCount:
       type: object
+      unevaluatedProperties: false
       required: [unread]
       properties:
         unread: { type: integer }
@@ -2233,6 +2239,7 @@ components:
     WatchlistReason: { type: string, enum: [banned, failed_id, safety, other] }
     WatchlistEntry:
       type: object
+      unevaluatedProperties: false
       required: [id, name, idNumberMasked, reasonCode, note, reason, createdBy, createdByName, createdAt]
       properties:
         id: { type: string }
@@ -2246,6 +2253,7 @@ components:
         createdAt: { $ref: '#/components/schemas/DateTime' }
     WatchlistPage:
       type: object
+      unevaluatedProperties: false
       required: [items, nextCursor]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/WatchlistEntry' } }
@@ -2260,6 +2268,7 @@ components:
         note: { type: string }
     RollCallEntry:
       type: object
+      unevaluatedProperties: false
       required: [visitId, name, company, hostName, safe, markedByName, markedAt]
       properties:
         visitId: { type: string }
@@ -2270,6 +2279,9 @@ components:
         markedByName: { type: [string, 'null'] }
         markedAt: { $ref: '#/components/schemas/NullableDateTime' }
     RollCall:
+      allOf: [{ $ref: '#/components/schemas/RollCallFields' }]
+      unevaluatedProperties: false
+    RollCallFields:
       type: object
       required: [eventId, startedAt, startedByName, endedAt, entries, syncedAt]
       properties:
@@ -2281,6 +2293,7 @@ components:
         syncedAt: { $ref: '#/components/schemas/DateTime' }
     EmergencyStatus:
       type: object
+      unevaluatedProperties: false
       required: [active, eventId, startedAt, startedByName, accounted, total]
       properties:
         active: { type: boolean }
@@ -2298,8 +2311,9 @@ components:
         eventId: { type: string }
         at: { $ref: '#/components/schemas/DateTime' }
     EmergencySummary:
+      unevaluatedProperties: false
       allOf:
-        - { $ref: '#/components/schemas/RollCall' }
+        - { $ref: '#/components/schemas/RollCallFields' }
         - type: object
           required: [endedAt, endedByName, durationMinutes, accounted, total, notAccounted]
           properties:
