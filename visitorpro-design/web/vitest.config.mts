@@ -6,6 +6,9 @@ import { defineConfig } from 'vitest/config';
 /** `@/` is the mobile app's source (shared client, types, mock API); `~/` is the dashboard's own. */
 export default defineConfig({
   plugins: [react()],
+  // One tsconfig for every file. Otherwise the shared mobile files are compiled with the mobile app's
+  // tsconfig, which extends expo/tsconfig.base, and CI installs only this folder.
+  tsconfig: './tsconfig.json',
   resolve: {
     alias: [
       { find: /^~\/(.*)$/, replacement: path.resolve(import.meta.dirname, 'src/$1') },
