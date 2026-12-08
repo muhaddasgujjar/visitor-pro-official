@@ -38,6 +38,7 @@ import { RequestsController, RequestsService } from './requests/requests.service
 import { SettingsController, SettingsService } from './settings/settings.controller';
 import { VisitsController } from './visits/visits.controller';
 import { VisitsService } from './visits/visits.service';
+import { DataRightsController, DataRightsService } from './visitors/data-rights.service';
 import { WatchlistController, WatchlistService } from './watchlist/watchlist.service';
 
 @Module({})
@@ -48,7 +49,7 @@ export class AppModule {
       imports: [LoggerModule.forRoot(pinoParams(env.LOG_LEVEL))],
       controllers: [HealthController, AuthController, MeController, OrgsController, MembersController, SettingsController, VisitsController, FilesController, PassesController,
         RequestsController, AlertsController, DevicesController, WatchlistController, EmergencyController,
-        EquipmentController, ReportsController, AuditController],
+        EquipmentController, ReportsController, AuditController, DataRightsController],
       providers: [
         { provide: ENV, useValue: env },
         { provide: TRANSPORT, useFactory: () => transportFor(env) },
@@ -76,6 +77,7 @@ export class AppModule {
         ReportsService,
         AuditService,
         LiveGateway,
+        DataRightsService,
         { provide: APP_INTERCEPTOR, useClass: ApiInterceptor },
         { provide: APP_FILTER, useClass: ErrorFilter },
       ],

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 
-import { OrgScoped, Requires } from '../common/decorators';
+import { CODE_LOOKUP_LIMIT, OrgScoped, RateLimit, Requires } from '../common/decorators';
 import { PassesService } from './passes.service';
 
 @Controller()
@@ -48,6 +48,7 @@ export class PassesController {
 
   @Requires('visit.checkInOut')
   @Post('passes/lookup-code')
+  @RateLimit(CODE_LOOKUP_LIMIT)
   @HttpCode(200)
   lookupCode(@Body() body: unknown) {
     return this.passes.lookupCode(body);

@@ -62,6 +62,7 @@ tags:
   - name: Reports
   - name: Audit
   - name: Files
+  - name: Data rights
 
 paths:
   # ---------------- System ----------------
@@ -739,7 +740,10 @@ paths:
       operationId: revealVisitId
       x-milestone: B2
       x-permission: id.view
-      description: Writes an `id.view` (`id_access`) audit entry before answering. Staff only for visitors they host or registered.
+      description: >-
+        Writes an `id.view` (`id_access`) audit entry before answering. Staff only for visitors they
+        host or registered. At most 30 reveals an hour per account, visitors and drivers together
+        (429 `rate_limited` with Retry-After).
       parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
       responses:
         '200':
@@ -752,6 +756,7 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /visits/{visitId}/check-in:
     parameters: [{ $ref: '#/components/parameters/VisitIdPath' }]
     post:
@@ -965,6 +970,7 @@ paths:
       operationId: lookupCode
       x-milestone: B3
       x-permission: visit.checkInOut
+      description: At most 60 lookups in 10 minutes per account (429 `rate_limited` with Retry-After); one-time codes are six digits.
       parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
       requestBody:
         required: true
@@ -1417,6 +1423,7 @@ paths:
       operationId: revealDriverId
       x-milestone: B5
       x-permission: id.view
+      description: Audited like a visitor's ID; shares the 30-an-hour reveal limit per account.
       parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
       responses:
         '200':
@@ -1503,6 +1510,52 @@ paths:
             text/csv:
               schema: { type: string }
         default: { $ref: '#/components/responses/Error' }
+  /visitors/{visitorId}/export:
+    parameters: [{ $ref: '#/components/parameters/VisitorIdPath' }]
+    get:
+      tags: [Data rights]
+      operationId: exportVisitor
+      x-milestone: B8
+      x-permission: org.manage
+      description: >-
+        Everything the organization holds on a visitor (a data access request, PRD section 9): the
+        visitor with the full ID number, their visits, the requests made with the same phone, and
+        60-second signed URLs to the ID image and photo. Writes a `visitor.export` (`id_access`)
+        audit entry. Not used by the mobile app.
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }]
+      responses:
+        '200':
+          description: The visitor's data
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VisitorExport' }
+        default: { $ref: '#/components/responses/Error' }
+  /visitors/{visitorId}/erase:
+    parameters: [{ $ref: '#/components/parameters/VisitorIdPath' }]
+    post:
+      tags: [Data rights]
+      operationId: eraseVisitor
+      x-milestone: B8
+      x-permission: org.manage
+      description: >-
+        Erases a visitor's personal data (an erasure request): name, phone, company, ID number, ID
+        image and photo, visit emails and scenario details, and requests made with the same phone.
+        Visits stay for counts and reports; audit entries and watchlist entries stay. 409
+        `visitor_on_site` while the visitor is on site. Writes a `visitor.erase` (`admin`) audit
+        entry without the visitor's name. Not used by the mobile app.
+      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EraseVisitorInput' }
+      responses:
+        '200':
+          description: What was erased
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EraseVisitorResponse' }
+        default: { $ref: '#/components/responses/Error' }
 
 components:
   securitySchemes:
@@ -1544,6 +1597,11 @@ components:
       schema: { type: string }
     VisitIdPath:
       name: visitId
+      in: path
+      required: true
+      schema: { type: string }
+    VisitorIdPath:
+      name: visitorId
       in: path
       required: true
       schema: { type: string }
@@ -1822,6 +1880,79 @@ components:
 
     # ----- Visits -----
     IdType: { type: string, enum: [cnic, passport, licence] }
+    VisitorExport:
+      type: object
+      unevaluatedProperties: false
+      required: [exportedAt, visitor, visits, requests, files]
+      properties:
+        exportedAt: { $ref: '#/components/schemas/DateTime' }
+        visitor:
+          type: object
+          unevaluatedProperties: false
+          required: [id, name, phone, company, idType, idNumber, createdAt]
+          properties:
+            id: { type: string }
+            name: { type: string }
+            phone: { type: string }
+            company: { type: string }
+            idType: { oneOf: [{ $ref: '#/components/schemas/IdType' }, { type: 'null' }] }
+            idNumber: { type: [string, 'null'] }
+            createdAt: { $ref: '#/components/schemas/DateTime' }
+        visits:
+          type: array
+          items:
+            type: object
+            unevaluatedProperties: false
+            required: [id, purpose, status, siteName, hostName, email, expectedAt, inAt, outAt, consentAt, consentVersion, passNumbers]
+            properties:
+              id: { type: string }
+              purpose: { type: string }
+              status: { type: string }
+              siteName: { type: [string, 'null'] }
+              hostName: { type: [string, 'null'] }
+              email: { type: [string, 'null'] }
+              expectedAt: { $ref: '#/components/schemas/NullableDateTime' }
+              inAt: { $ref: '#/components/schemas/NullableDateTime' }
+              outAt: { $ref: '#/components/schemas/NullableDateTime' }
+              consentAt: { $ref: '#/components/schemas/NullableDateTime' }
+              consentVersion: { type: [string, 'null'] }
+              passNumbers: { type: array, items: { type: string } }
+        requests:
+          type: array
+          items:
+            type: object
+            unevaluatedProperties: false
+            required: [id, purpose, status, requestedAt, expectedAt]
+            properties:
+              id: { type: string }
+              purpose: { type: string }
+              status: { type: string }
+              requestedAt: { $ref: '#/components/schemas/DateTime' }
+              expectedAt: { $ref: '#/components/schemas/DateTime' }
+        files:
+          type: array
+          items:
+            type: object
+            unevaluatedProperties: false
+            required: [purpose, url]
+            properties:
+              purpose: { type: string, enum: [id_image, visitor_photo] }
+              url: { type: string }
+    EraseVisitorInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, maxLength: 500 }
+    EraseVisitorResponse:
+      type: object
+      unevaluatedProperties: false
+      required: [visitorId, erasedAt, visits, requests, files]
+      properties:
+        visitorId: { type: string }
+        erasedAt: { $ref: '#/components/schemas/DateTime' }
+        visits: { type: integer }
+        requests: { type: integer }
+        files: { type: integer }
     VisitStatus: { type: string, enum: [expected, on_site, left, overstay, declined] }
     VisitStatusFilter: { type: string, enum: [all, on_site, expected, left, overstay] }
     VisitorSummary:

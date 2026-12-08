@@ -45,7 +45,8 @@ export class FilesService {
     const { orgId, tx, userId, role } = this.db.orgCtx();
     if (!KEY.test(key)) throw err.notFound('File not found');
     // Row-level security: another organization's key is simply not found.
-    const { rows } = await tx.execute(sql`select purpose from uploads where org_id = ${orgId} and key = ${key}`);
+    // A purged file (ID retention or a visitor erasure) is gone: no URL to a deleted object.
+    const { rows } = await tx.execute(sql`select purpose from uploads where org_id = ${orgId} and key = ${key} and purged_at is null`);
     if (!rows[0]) throw err.notFound('File not found');
     if (rows[0].purpose === 'id_image') {
       if (!can(role, 'id.view')) throw err.forbidden('Your role cannot view ID images');

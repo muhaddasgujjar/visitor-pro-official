@@ -13,7 +13,7 @@ import { freshOrg, newAccount, sqlAs, startApp, touched, type TestApp } from './
 
 type Spec = { paths: Record<string, Record<string, { 'x-milestone'?: string }>> };
 const spec = openapiDocument() as Spec;
-const IMPLEMENTED = ['B1', 'B2', 'B3', 'B4', 'B5', 'B6'];
+const IMPLEMENTED = ['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8'];
 const implementedOps = Object.entries(spec.paths).flatMap(([path, ops]) =>
   Object.entries(ops)
     .filter(([, op]) => typeof op === 'object' && op && IMPLEMENTED.includes(op['x-milestone'] ?? ''))
@@ -141,6 +141,10 @@ it('answers every implemented route as the contract says', async () => {
   const auditPage = await t.call('GET', '/audit', { ...admin, query: { limit: '2' } });
   await t.call('GET', '/audit', { ...admin, query: { type: 'passes', cursor: auditPage.body.nextCursor } });
   await t.call('GET', '/audit/export', { ...admin, query: { type: 'id_access' } });
+  // B8: visitor data rights (the walk-in above may still be on site, so erasure may answer 409; both are checked against the contract).
+  const subject = created.body.visit.visitor.id;
+  await t.call('GET', `/visitors/${subject}/export`, admin);
+  await t.call('POST', `/visitors/${subject}/erase`, { ...admin, body: { reason: 'Contract walk' } });
   expect([...touched].sort()).toEqual(expect.arrayContaining([...implementedOps].sort()));
 });
 

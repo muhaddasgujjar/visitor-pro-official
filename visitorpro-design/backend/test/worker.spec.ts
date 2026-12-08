@@ -9,6 +9,7 @@ import { MemoryTransport, TRANSPORT } from '../src/delivery/transport';
 import { StorageService } from '../src/files/storage.service';
 import { LiveGateway } from '../src/live/live.gateway';
 import { backoffSeconds } from '../src/worker/outbox.worker';
+import { OUTBOX_QUEUE, schedules } from '../src/worker/scheduler';
 import { Sweeps } from '../src/worker/sweeps';
 import { asTenant, expectPgError, freshOrg, sqlAs, startApp, type FreshOrg, type TestApp } from './helpers';
 
@@ -154,6 +155,12 @@ describe('the outbox', () => {
     push.mockRestore();
   });
 
+  it('runs the outbox on a queue of its own, so sweeps never hold it up', () => {
+    const all = schedules('Asia/Karachi');
+    expect(all.filter((x) => x.queue === OUTBOX_QUEUE).map((x) => x.id)).toEqual(['outbox']);
+    expect(all.find((x) => x.id === 'retention')!.repeat).toEqual({ pattern: '0 2 * * *', tz: 'Asia/Karachi' });
+  });
+
   it('logs and keeps no message text, number or query parameters when a statement fails', async () => {
     const { safeError } = await import('../src/delivery/safe-error');
     const failed = Object.assign(new Error('Failed query: update passes set x = $1\nparams: +923001234567'), { cause: new Error('relation "passes" does not exist') });
@@ -183,6 +190,23 @@ describe('sweeps', () => {
     expect(await sweeps().overstays(quiet.orgId)).toBe(0);
     const visit = await t.call('GET', `/visits/${q.visit.id}`, as(quiet, 'guard'));
     expect(visit.body.status).toBe('overstay');
+  });
+
+  it('judges overstay by the newest pass, as the API does', async () => {
+    const o = await freshOrg(t);
+    const p = await invite(o);
+    await t.call('POST', `/visits/${p.visit.id}/check-in`, { ...as(o, 'guard'), body: {} });
+    // An older pass of the same visit that has ended: the current one is still valid.
+    await sqlAs('owner', (c) =>
+      c.query(
+        `insert into passes (org_id, visit_id, number, qr_token, token_hash, kid, site_id, valid_from, valid_to, status, issued_by, created_at)
+         select org_id, visit_id, number || '-OLD', qr_token, token_hash || 'old', kid, site_id, valid_from - interval '1 day', now() - interval '1 hour', 'used', issued_by, created_at - interval '1 day'
+         from passes where id = $1`,
+        [p.pass.id],
+      ),
+    );
+    expect(await sweeps().overstays(o.orgId)).toBe(0);
+    expect((await t.call('GET', `/visits/${p.visit.id}`, as(o, 'guard'))).body.status).toBe('on_site');
   });
 
   it('flags equipment still out after the end of the day it was issued, once, for those who verify', async () => {
@@ -233,6 +257,9 @@ describe('sweeps', () => {
     expect(await sweeps().idImageRetention(o.orgId)).toBe(0);
     expect(await storage.exists(o.orgId, oldKey)).toBe(false);
     expect(await storage.exists(o.orgId, newKey)).toBe(true);
+    // No signed URL is handed out for a purged file.
+    expect((await t.call('GET', `/files/${encodeURIComponent(oldKey)}`, as(o, 'admin'))).status).toBe(404);
+    expect((await t.call('GET', `/files/${encodeURIComponent(newKey)}`, as(o, 'admin'))).status).toBe(200);
     const keys = await sqlAs('owner', (c) =>
       c.query('select v.id, vr.id_image_key from visits v join visitors vr on vr.id = v.visitor_id where v.id = any($1)', [visits]),
     );

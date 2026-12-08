@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 
-import { OrgScoped, Requires } from '../common/decorators';
+import { ID_REVEAL_LIMIT, OrgScoped, RateLimit, Requires } from '../common/decorators';
 import { VisitsService } from './visits.service';
 
 @Controller()
@@ -48,6 +48,7 @@ export class VisitsController {
 
   @Requires('id.view')
   @Post('visits/:visitId/reveal-id')
+  @RateLimit(ID_REVEAL_LIMIT)
   @HttpCode(200)
   reveal(@Param('visitId') visitId: string) {
     return this.visits.revealId(visitId);

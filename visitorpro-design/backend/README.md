@@ -36,7 +36,13 @@ Built so far:
   and report PDF clean-up. `MAIL_TRANSPORT=live` sends through Resend (email), Twilio (SMS and
   WhatsApp) and Expo (push); it is required in production. See backend-contract section 13.
 
-Every route in the spec is implemented as of B6; B7 adds the worker and the WebSocket. B8 remains.
+- **B8:** hardening. Per-account limits on the most sensitive signed-in reads (ID reveals, one-time
+  code lookups); visitor data rights for admins (`GET /visitors/{id}/export`,
+  `POST /visitors/{id}/erase`); the outbox on a BullMQ queue of its own so long sweeps never delay
+  messages; overstay alerts judged by the visit's newest pass, as the API shows it; no signed URL for
+  a file that retention or an erasure has deleted.
+
+Every route in the spec is implemented, and the contract test checks each one against `openapi.yaml`.
 
 ## Run everything in Docker
 
@@ -69,6 +75,55 @@ npm run build
 ```
 
 CI runs the same steps (`.github/workflows/backend-ci.yml`) and builds the Docker image.
+
+## Running in production
+
+The API and the worker are the same image (`Dockerfile`); the worker runs `node dist/src/worker/main.js`
+(`npm run worker`). Start-up checks the environment (`src/config/env.ts`) and refuses to run
+half-configured. In production (`NODE_ENV=production`):
+
+- **Secrets:** `JWT_SECRET` (at least 32 characters) and `MASTER_KEY` (32 bytes, base64:
+  `openssl rand -base64 32`) come from your secret store, never from the repo. `MASTER_KEY` wraps every
+  organization's keys: lose it and stored ID numbers cannot be read; leak it and they can.
+- **Database roles:** `db-setup` creates `vp_owner` (owns the tables; migrations and seed only),
+  `vp_app` (the API; row-level security applies, no `BYPASSRLS`) and `vp_worker` (the worker). Give
+  each its own password and point `DATABASE_URL`, `DATABASE_OWNER_URL` and `DATABASE_WORKER_URL` at
+  them. Do not run the seed in production.
+- **Messages:** `MAIL_TRANSPORT=live` is required (`console` and `memory` are refused), with
+  `RESEND_API_KEY`, `MAIL_FROM`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM` and
+  `TWILIO_WHATSAPP_FROM`; `EXPO_ACCESS_TOKEN` when the Expo project enforces push security.
+- **Rate limits** cannot be turned off. Behind a load balancer, set `TRUST_PROXY` to the number of
+  proxy hops so per-IP limits see the real client address.
+- **TLS:** terminate HTTPS in front of the API; production app builds refuse `http://`. The WebSocket
+  is on the same host at `/v1/ws`.
+- **Storage:** a private bucket (`S3_BUCKET`); files are only reached through 60-second signed URLs.
+- **CORS:** leave `CORS_ORIGINS` unset unless a browser app must call the API.
+
+### Rate limits
+
+All answer `429 rate_limited` with `Retry-After`. Counters live in Redis.
+
+| Route | Limit | Counted per |
+| --- | --- | --- |
+| `POST /auth/signup` | 10 an hour | IP |
+| `POST /auth/login` | 20 in 15 minutes; the 5th wrong password locks the account (`423 locked_out`) | IP and username |
+| `POST /auth/refresh` | 60 a minute | IP |
+| `POST /auth/forgot-password` | 10 in 15 minutes (and 3 per email) | IP |
+| `POST /auth/reset-password` | 10 in 15 minutes | IP |
+| `POST /visits/{id}/reveal-id`, `POST /equipment/{id}/reveal-id` | 30 an hour, together | account |
+| `POST /passes/lookup-code` | 60 in 10 minutes | account |
+
+### Visitor data rights
+
+An admin can answer a visitor's access or erasure request (PRD section 9). Both are written to the
+audit log. The mobile app does not call these routes; the web dashboard (Phase 2) will.
+
+- `GET /visitors/{visitorId}/export`: the visitor with the full ID number, their visits, the
+  requests made with the same phone, and 60-second links to the ID image and photo.
+- `POST /visitors/{visitorId}/erase` with `{"reason": "..."}`: removes the name, phone, company, ID
+  number, ID image and photo, visit emails and scenario details, and the matching requests. The
+  visits stay (so counts and reports stay right); audit and watchlist entries stay. A visitor who is
+  on site must be checked out first (`409 visitor_on_site`).
 
 ## Seed accounts
 
@@ -117,16 +172,19 @@ anything but `https://`.
      unset by default; `docker-compose.yml` sets `http://localhost:8082`. The camera, photos and
      secure storage are not available on web (a reload signs you out).
 3. Restart Metro with a clean cache so the new value is picked up: `npx expo start -c`.
-4. Sign in as `sara.qureshi` / `visitorpro`. Screens whose routes come in later milestones (passes,
-   requests, …) answer 404 until then.
+4. Sign in as `sara.qureshi` / `visitorpro`.
 
 ## Layout
 
-- `src/` — the API: `auth`, `me`, `orgs`, `members`, `settings`, `health`; `context` (request
-  transaction, tenant and permission checks, idempotency, error format); `common`; `db`; `config`.
+- `src/` — one folder per area: `auth`, `me`, `orgs`, `members`, `settings`, `visits`, `visitors`
+  (data rights), `files`, `passes`, `requests`, `alerts`, `watchlist`, `emergency`, `equipment`,
+  `reports`, `audit`, `live` (WebSocket), `delivery` (email, SMS, WhatsApp, push), `worker` (outbox
+  and sweeps, `worker/main.ts`), `keys` (per-organization keys, QR signing); `context` (request
+  transaction, tenant and permission checks, idempotency, rate limits, error format); `common`; `db`;
+  `config`.
 - `db/migrations/` — hand-written SQL: tables, row-level security, grants, `SECURITY DEFINER`
   functions. The API connects as `vp_app` (no superuser, no `BYPASSRLS`); migrations and the seed
   run as `vp_owner`.
 - `scripts/` — database setup, migrate, seed.
-- `test/` — tenancy (API and SQL), audit append-only, auth, idempotency, organizations and members,
-  permission map, contract test against `openapi.yaml`, unit tests.
+- `test/` — one spec per area, plus tenancy (API and SQL), audit append-only, idempotency, the
+  permission map, the contract test against `openapi.yaml` and unit tests.

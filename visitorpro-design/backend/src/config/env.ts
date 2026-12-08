@@ -40,7 +40,7 @@ const schema = z
     EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
     /** Behind a proxy, the number of hops to trust for the client IP (rate limits). */
     TRUST_PROXY: z.coerce.number().int().min(0).default(0),
-    /** Per-IP limits on the auth routes. Only the test suite turns them off (and tests them on their own). */
+    /** Rate limits (per IP on the auth routes, per account on ID reveals and code lookups). Only the test suite turns them off (and tests them on their own). */
     RATE_LIMITS: z.enum(['on', 'off']).default('on'),
     /** Private bucket for ID images and photos (B2). The API itself talks to S3_ENDPOINT. */
     S3_ENDPOINT: z.string().url(),

@@ -63,11 +63,12 @@ export class Sweeps {
     return this.wdb.inOrg(orgId, async (tx) => {
       const { rows } = await tx.execute(sql`
         update visits v set overstay_alerted_at = now()
-        from passes p, visitors vr, org_settings s
-        where v.org_id = ${orgId} and p.org_id = v.org_id and p.visit_id = v.id
-          and vr.org_id = v.org_id and vr.id = v.visitor_id
+        from visitors vr, org_settings s
+        where v.org_id = ${orgId} and vr.org_id = v.org_id and vr.id = v.visitor_id
           and s.org_id = v.org_id and s.overstay_alerts
-          and v.status = 'on_site' and p.valid_to < now() and v.overstay_alerted_at is null
+          and v.status = 'on_site' and v.overstay_alerted_at is null
+          -- The visit's newest pass, as the API reads it (visits.sql.ts), so the alert and the shown status agree.
+          and (select p.valid_to from passes p where p.org_id = v.org_id and p.visit_id = v.id order by p.created_at desc limit 1) < now()
         returning v.id, vr.name`);
       for (const r of rows) {
         await this.alerts.raise(tx, orgId, {

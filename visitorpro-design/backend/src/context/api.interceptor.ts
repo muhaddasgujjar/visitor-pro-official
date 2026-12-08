@@ -57,7 +57,8 @@ export class ApiInterceptor implements NestInterceptor {
     const status = this.reflector.get<number | undefined>(HTTP_CODE_METADATA, context.getHandler()) ?? (req.method === 'POST' ? 201 : 200);
     const run = () => lastValueFrom(next.handle(), { defaultValue: undefined });
 
-    if (rateLimit && this.env.RATE_LIMITS === 'on') await this.redis.hit(rateLimit.name, [req.ip ?? '', rateLimit.key?.(req) ?? ''], rateLimit.limit, rateLimit.windowSeconds);
+    const limited = rateLimit && this.env.RATE_LIMITS === 'on' ? rateLimit : null;
+    if (limited && !limited.perUser) await this.redis.hit(limited.name, [req.ip ?? '', limited.key?.(req) ?? ''], limited.limit, limited.windowSeconds);
 
     const key = READS.has(req.method) ? null : this.idempotencyKey(req);
     const requestHash = key ? sha256Hex(`${req.method} ${req.originalUrl}\n${JSON.stringify(req.body ?? null)}`) : '';
@@ -79,6 +80,7 @@ export class ApiInterceptor implements NestInterceptor {
     }
 
     const claims = await this.tokens.verifyAccess(req.headers.authorization);
+    if (limited?.perUser) await this.redis.hit(limited.name, [`user:${claims.userId}`], limited.limit, limited.windowSeconds);
     // The request log line carries the opaque ids, never names or emails.
     req.log?.setBindings({ userId: claims.userId, ...(orgScoped ? { orgId: req.header('x-org-id') } : {}) });
     const orgId = orgScoped ? req.header('x-org-id') : null;

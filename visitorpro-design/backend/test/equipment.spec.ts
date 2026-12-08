@@ -252,7 +252,7 @@ describe('driver ID and isolation', () => {
     const notOwn = await t.call('POST', `/equipment/${guards.id}/reveal-id`, as(o, 'staff'));
     expect([notOwn.status, notOwn.body.code]).toEqual([403, 'forbidden']);
     expect((await t.call('POST', `/equipment/${staffs.id}/reveal-id`, as(o, 'staff'))).status).toBe(200);
-    const audit = await sqlAs('owner', (c) => c.query("select type, summary from audit_log where org_id = $1 and action = 'id.view'", [o.orgId]));
+    const audit = await sqlAs('owner', (c) => c.query("select type, summary from audit_log where org_id = $1 and action = 'id.view' order by at", [o.orgId]));
     expect(audit.rows).toHaveLength(2);
     expect(audit.rows[0]).toMatchObject({ type: 'id_access', summary: `Ghulam viewed the driver ID on ${guards.number}` });
   });

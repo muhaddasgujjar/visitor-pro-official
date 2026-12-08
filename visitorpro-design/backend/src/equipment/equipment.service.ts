@@ -15,7 +15,7 @@ import { z } from 'zod';
 
 import { AlertsService } from '../alerts/alerts.service';
 import { writeAudit } from '../common/audit';
-import { OrgScoped, Requires } from '../common/decorators';
+import { ID_REVEAL_LIMIT, OrgScoped, RateLimit, Requires } from '../common/decorators';
 import { AppError, err } from '../common/errors';
 import { firstName, iso, pageWindow, parse, text, toPage, type Page } from '../common/http';
 import { grantFor } from '../common/permissions';
@@ -480,6 +480,7 @@ export class EquipmentController {
 
   @Requires('id.view')
   @Post(':passId/reveal-id')
+  @RateLimit(ID_REVEAL_LIMIT)
   @HttpCode(200)
   reveal(@Param('passId') passId: string) {
     return this.equipment.revealId(passId);
