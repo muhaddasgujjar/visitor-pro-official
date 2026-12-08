@@ -1,4 +1,5 @@
 import { decrypt, deriveKey, encrypt } from '../src/common/crypto';
+import { clampLimit } from '../src/common/http';
 import { scrub } from '../src/common/logger';
 import { loadEnv } from '../src/config/env';
 
@@ -49,5 +50,11 @@ describe('environment', () => {
   it('refuses unsafe settings in production', () => {
     expect(() => loadEnv({ ...ok, NODE_ENV: 'production', MAIL_TRANSPORT: 'console' })).toThrow(/MAIL_TRANSPORT/);
     expect(() => loadEnv({ ...ok, NODE_ENV: 'production', RATE_LIMITS: 'off' })).toThrow(/RATE_LIMITS/);
+  });
+});
+
+describe('page limit', () => {
+  it('is held to 1..100 like the mock, 20 when missing or unreadable', () => {
+    expect([clampLimit(undefined), clampLimit('abc'), clampLimit('0'), clampLimit('-5'), clampLimit('200'), clampLimit('35')]).toEqual([20, 20, 20, 1, 100, 35]);
   });
 });

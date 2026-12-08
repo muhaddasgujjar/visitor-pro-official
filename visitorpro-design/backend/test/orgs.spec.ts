@@ -120,6 +120,9 @@ describe('members', () => {
     expect(page1.body.items).toHaveLength(2);
     expect(page1.body.nextCursor).toEqual(expect.any(String));
     const page2 = await t.call('GET', '/members', { ...as(o.admin.token), query: { limit: '2', cursor: page1.body.nextCursor } });
+    // The app asks for 200 members: held to 100, like the mock, not refused.
+    const big = await t.call('GET', '/members', { ...as(o.admin.token), query: { limit: '200' } });
+    expect(big.status).toBe(200);
     expect(page2.body.items.map((m: { role: string }) => m.role)).toEqual(['guard']);
     expect(page2.body.nextCursor).toBeNull();
     expect((await t.call('GET', '/members', as(o.staff.token))).body.code).toBe('forbidden');

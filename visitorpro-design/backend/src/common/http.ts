@@ -17,8 +17,14 @@ export type Page<T> = { items: T[]; nextCursor: string | null };
 
 export const pageQuery = z.object({
   cursor: z.string().max(200).optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
+  limit: z.unknown().optional(),
 });
+
+/** Like the mock: a missing or unreadable limit is 20; anything else is held to 1..100 (the app asks for 200 members). */
+export function clampLimit(value: unknown): number {
+  const n = Math.trunc(Number(value ?? 20)) || 20;
+  return Math.min(Math.max(n, 1), 100);
+}
 
 /** Cursors are opaque to clients: base64url of the offset. */
 export function pageWindow(query: unknown): { offset: number; limit: number } {
@@ -28,7 +34,7 @@ export function pageWindow(query: unknown): { offset: number; limit: number } {
     offset = Number(Buffer.from(q.cursor, 'base64url').toString('utf8'));
     if (!Number.isInteger(offset) || offset < 0) throw err.validation('cursor is not valid');
   }
-  return { offset, limit: q.limit ?? 20 };
+  return { offset, limit: clampLimit(q.limit) };
 }
 
 /** rows: fetched with limit + 1, to know whether another page exists. */
