@@ -39,6 +39,16 @@ const schema = z
     S3_REGION: z.string().default('us-east-1'),
     S3_ACCESS_KEY: z.string().min(1),
     S3_SECRET_KEY: z.string().min(1),
+    /**
+     * Browser origins allowed to call the API (CORS), comma-separated and exact, e.g.
+     * http://localhost:8082 for the app's web preview. Unset (the default): no CORS headers, so no
+     * browser page can call the API; the phone app does not need them. "*" is refused.
+     */
+    CORS_ORIGINS: z
+      .string()
+      .optional()
+      .transform((v) => (v ?? '').split(',').map((o) => o.trim()).filter(Boolean))
+      .pipe(z.array(z.string().refine((o) => URL.canParse(o) && new URL(o).origin === o, 'each origin is scheme://host[:port] with no path'))),
     /** "Today" for summaries and duplicate checks (organizations have no time zone of their own yet). */
     APP_TIMEZONE: z.string().default('Asia/Karachi'),
   })

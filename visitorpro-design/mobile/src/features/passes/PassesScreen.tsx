@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   flex1: { flex: 1, gap: 2 },
   head: { paddingHorizontal: spacing.screen, gap: spacing.md },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  chipBar: { flexGrow: 0, marginTop: spacing.md },
+  chipBar: { flexGrow: 0, flexShrink: 0, marginTop: spacing.md },
   chips: { paddingHorizontal: spacing.screen, gap: spacing.sm },
   list: { paddingHorizontal: spacing.screen, paddingTop: spacing.md, gap: spacing.sm, flexGrow: 1 },
   more: { marginVertical: spacing.lg },

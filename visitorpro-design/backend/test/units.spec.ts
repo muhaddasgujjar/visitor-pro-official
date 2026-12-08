@@ -51,6 +51,12 @@ describe('environment', () => {
     expect(() => loadEnv({ ...ok, NODE_ENV: 'production', MAIL_TRANSPORT: 'console' })).toThrow(/MAIL_TRANSPORT/);
     expect(() => loadEnv({ ...ok, NODE_ENV: 'production', RATE_LIMITS: 'off' })).toThrow(/RATE_LIMITS/);
   });
+  it('reads CORS origins as an exact list, none by default, and refuses "*" or a path', () => {
+    expect(loadEnv(ok).CORS_ORIGINS).toEqual([]);
+    expect(loadEnv({ ...ok, CORS_ORIGINS: 'http://localhost:8082, https://admin.example.com' }).CORS_ORIGINS).toEqual(['http://localhost:8082', 'https://admin.example.com']);
+    expect(() => loadEnv({ ...ok, CORS_ORIGINS: '*' })).toThrow(/CORS_ORIGINS/);
+    expect(() => loadEnv({ ...ok, CORS_ORIGINS: 'http://localhost:8082/app' })).toThrow(/CORS_ORIGINS/);
+  });
 });
 
 describe('page limit', () => {

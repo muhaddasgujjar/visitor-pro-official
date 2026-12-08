@@ -15,6 +15,16 @@ export async function createApp(env: Env): Promise<NestExpressApplication> {
   app.set('trust proxy', env.TRUST_PROXY);
   app.disable('x-powered-by');
   app.setGlobalPrefix('v1');
+  // Off unless CORS_ORIGINS lists exact origins (the web preview in local development).
+  if (env.CORS_ORIGINS.length > 0) {
+    app.enableCors({
+      origin: env.CORS_ORIGINS,
+      methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
+      allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key', 'X-Org-Id'],
+      exposedHeaders: ['Idempotent-Replay', 'Retry-After', 'X-Request-Id'],
+      maxAge: 600,
+    });
+  }
   app.use(express.json({ limit: '1mb' }));
   // A body that is not JSON (or too large) answers {code, message} like every other error.
   app.use((error: { status?: number; type?: string }, _req: Request, res: Response, next: NextFunction) => {

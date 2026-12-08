@@ -169,9 +169,6 @@ function ManualEntrySheet({ visible, offline, looking, onClose, onSubmit }: { vi
         onSubmitEditing={() => ready && onSubmit(code)}
         testID="scan-code"
       />
-      <Text variant="caption" color="muted" style={styles.sheetHint}>
-        {offline ? t('scan.codeOfflineHint') : t('scan.codeHint')}
-      </Text>
       <Button label={t('scan.lookUp')} disabled={!ready} loading={looking} onPress={() => onSubmit(code)} testID="scan-code-submit" />
     </Sheet>
   );
@@ -195,5 +192,4 @@ const styles = StyleSheet.create({
   footer: { paddingHorizontal: spacing.screen, gap: spacing.md },
   dim: { opacity: 0.8 },
   offline: { opacity: 0.9, backgroundColor: 'rgba(255,184,77,0.18)', borderRadius: radius.chipRect, padding: spacing.sm },
-  sheetHint: { marginVertical: spacing.md },
 });

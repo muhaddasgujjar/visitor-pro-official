@@ -36,7 +36,7 @@ export function EmptyState({ icon = 'search', title, body, action }: { icon?: Ic
           {body}
         </Text>
       ) : null}
-      {action}
+      {action ? <View style={styles.action}>{action}</View> : null}
     </View>
   );
 }
@@ -54,7 +54,11 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
       <Text variant="bodySmall" color="muted" align="center">
         {offline ? t('states.offlineBody') : friendlyMessage(error)}
       </Text>
-      {onRetry ? <Button label={t('common.retry')} variant="soft" size="medium" icon="refresh" fullWidth={false} onPress={onRetry} /> : null}
+      {onRetry ? (
+        <View style={styles.action}>
+          <Button label={t('common.retry')} variant="soft" size="medium" icon="refresh" fullWidth={false} onPress={onRetry} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -95,6 +99,8 @@ export function QueryView<T>({ query, isEmpty, empty, loadingLabel, children }: 
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingVertical: spacing.xxxl, paddingHorizontal: spacing.xl },
+  // A compact button keeps its own width; centred under the text (alignSelf flex-start would push it left).
+  action: { alignSelf: 'center' },
   iconWrap: { width: 64, height: 64, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   dangerWrap: { backgroundColor: colors.dangerSoft },
   offline: {

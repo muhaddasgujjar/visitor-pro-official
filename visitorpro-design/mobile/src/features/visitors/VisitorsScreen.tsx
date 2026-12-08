@@ -97,7 +97,7 @@ export function VisitorsScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.bg },
   head: { paddingHorizontal: spacing.screen, gap: spacing.md },
-  chipBar: { flexGrow: 0, marginTop: spacing.md },
+  chipBar: { flexGrow: 0, flexShrink: 0, marginTop: spacing.md },
   chips: { paddingHorizontal: spacing.screen, gap: spacing.sm },
   list: { paddingHorizontal: spacing.screen, paddingTop: spacing.md, gap: spacing.sm, flexGrow: 1 },
   more: { marginVertical: spacing.lg },

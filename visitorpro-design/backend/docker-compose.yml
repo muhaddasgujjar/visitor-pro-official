@@ -75,6 +75,8 @@ services:
       # in the shell (or a .env next to this file) before `docker compose up`.
       S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:8333}
       APP_TIMEZONE: Asia/Karachi
+      # The app's web preview (expo start --web on port 8082) calls the API from the browser.
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8082}
     ports: ['3000:3000']
     depends_on:
       db-init: { condition: service_completed_successfully }
