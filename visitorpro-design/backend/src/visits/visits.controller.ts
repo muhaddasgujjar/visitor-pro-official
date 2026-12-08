@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 
 import { ID_REVEAL_LIMIT, OrgScoped, RateLimit, Requires } from '../common/decorators';
 import { VisitsService } from './visits.service';
@@ -18,6 +19,16 @@ export class VisitsController {
   @Get('visits/counts')
   counts(@Query() query: Record<string, unknown>) {
     return this.visits.counts(query);
+  }
+
+  /** The visits table as CSV for the web console (W2): admins, like reports. Audited. */
+  @Requires('reports.view')
+  @Get('visits/export')
+  async export(@Query() query: Record<string, unknown>, @Res({ passthrough: true }) res: Response) {
+    const csv = await this.visits.exportCsv(query);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="visits-${new Date().toISOString().slice(0, 10)}.csv"`);
+    return csv;
   }
 
   @OrgScoped()

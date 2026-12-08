@@ -66,11 +66,9 @@ function decodeCursor(raw: string): Cursor {
   throw err.validation("cursor is not valid");
 }
 
-/** A cell a spreadsheet would treat as a formula starts with = + - @ or a tab or carriage return. */
-export function csvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return `"${safe.replace(/"/g, '""')}"`;
-}
+import { csvCell } from "../common/csv";
+
+export { csvCell };
 
 @Injectable()
 export class AuditService {

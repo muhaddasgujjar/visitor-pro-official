@@ -291,6 +291,26 @@ function matchesSearch(v: DbVisit, q: string): boolean {
   return !q || [v.visitor.name, v.visitor.company, v.passNumber ?? ''].some((f) => f.toLowerCase().includes(q));
 }
 
+/** W2: the from/to window of a visits query; null when a bound is not a date or from is not before to. */
+function visitWindow(u: URL): ((v: DbVisit) => boolean) | null {
+  const bound = (name: string) => {
+    const raw = u.searchParams.get(name);
+    if (!raw) return undefined;
+    const t = Date.parse(raw);
+    return Number.isFinite(t) ? t : NaN;
+  };
+  const from = bound('from');
+  const to = bound('to');
+  if (Number.isNaN(from) || Number.isNaN(to) || (from !== undefined && to !== undefined && from >= to)) return null;
+  return (v) => {
+    const at = Date.parse(v.inAt ?? v.expectedAt ?? v.outAt ?? '');
+    if (from === undefined && to === undefined) return true;
+    return Number.isFinite(at) && (from === undefined || at >= from) && (to === undefined || at < to);
+  };
+}
+
+const visitTime = (v: DbVisit) => Date.parse(v.inAt ?? v.expectedAt ?? v.outAt ?? '') || 0;
+
 function isToday(iso: string): boolean {
   return new Date(iso).toDateString() === new Date().toDateString();
 }
@@ -877,7 +897,9 @@ export const handlers = [
   // Contract additions for Milestone 3: counts, summary and the registration pre-check come before /visits/:id.
   http.get(url('/visits/counts'), orgRoute({}, ({ org, url: u }) => {
     const q = (u.searchParams.get('q') ?? '').trim().toLowerCase();
-    const rows = visitsFor(org.id).filter((v) => matchesSearch(v, q));
+    const inWindow = visitWindow(u);
+    if (!inWindow) return fail(400, 'validation', 'from and to must be dates, with from before to');
+    const rows = visitsFor(org.id).filter((v) => matchesSearch(v, q) && inWindow(v));
     const counts = Object.fromEntries(visitFilters.map((f) => [f, rows.filter((v) => matchesFilter(v, f)).length])) as S.VisitCounts;
     return json(counts);
   })),
@@ -923,10 +945,33 @@ export const handlers = [
   http.get(url('/visits'), orgRoute({}, ({ org, url: u }) => {
     const status = (u.searchParams.get('status') ?? 'all') as S.VisitStatusFilter;
     const q = (u.searchParams.get('q') ?? '').trim().toLowerCase();
+    const inWindow = visitWindow(u);
+    if (!inWindow) return fail(400, 'validation', 'from and to must be dates, with from before to');
     const items = visitsFor(org.id)
-      .filter((v) => matchesFilter(v, status) && matchesSearch(v, q))
+      .filter((v) => matchesFilter(v, status) && matchesSearch(v, q) && inWindow(v))
       .map(publicVisit);
     return json(paginate(items, u));
+  })),
+
+  // W2: the visits table as CSV for the web console (admins), newest first, never ID numbers. Audited.
+  http.get(url('/visits/export'), orgRoute({ action: 'reports.view' }, ({ org, url: u, user }) => {
+    const status = (u.searchParams.get('status') ?? 'all') as S.VisitStatusFilter;
+    const q = (u.searchParams.get('q') ?? '').trim().toLowerCase();
+    const inWindow = visitWindow(u);
+    if (!inWindow) return fail(400, 'validation', 'from and to must be dates, with from before to');
+    const rows = visitsFor(org.id)
+      .filter((v) => matchesFilter(v, status) && matchesSearch(v, q) && inWindow(v))
+      .sort((a, b) => visitTime(b) - visitTime(a));
+    const cell = (s: string | null | undefined) => {
+      const v = s ?? '';
+      return `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
+    };
+    const lines = rows.map((v) =>
+      [v.visitor.name, v.visitor.company, v.visitor.phone, v.hostName, v.purpose, v.status, v.expectedAt, v.inAt, v.outAt, v.passNumber, siteName(org.id, v.siteId)].map(cell).join(','),
+    );
+    audit(org.id, user, 'visits.export', 'admin', 'visits', status, `${firstName(user.name)} exported ${rows.length} visits`);
+    const csv = ['visitor,company,phone,host,purpose,status,expected_at,in_at,out_at,pass_number,site', ...lines].join('\n');
+    return new HttpResponse(csv, { status: 200, headers: { 'Content-Type': 'text/csv; charset=utf-8' } });
   })),
 
   http.get(url('/visits/:id'), orgRoute({}, ({ org, params }) => {

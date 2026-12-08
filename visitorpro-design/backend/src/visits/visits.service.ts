@@ -8,10 +8,11 @@
 import { randomUUID } from 'node:crypto';
 
 import { Inject, Injectable } from '@nestjs/common';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { writeAudit } from '../common/audit';
+import { csvRow } from '../common/csv';
 import { AppError, err } from '../common/errors';
 import { firstName, iso, pageWindow, parse, text, toPage, type Page } from '../common/http';
 import { can, grantFor, roles } from '../common/permissions';
@@ -79,7 +80,28 @@ const checkInOut = z.object({ at: z.string().max(40).optional(), gate: z.string(
 const listQuery = z.object({
   status: z.enum(visitFilters, 'status must be all, on_site, expected, left or overstay').optional(),
   q: z.string().max(100).optional(),
+  /** Times (ISO 8601): the visit's time (in, else expected, else registered) is from <= t < to. */
+  from: z.string().max(40).optional(),
+  to: z.string().max(40).optional(),
 });
+
+/** Most rows one visits export returns. */
+export const VISITS_EXPORT_MAX = 50_000;
+
+/** The from/to bounds of a list, counts or export query, as SQL on the visit's time. */
+function rangeWhere(q: { from?: string; to?: string }): SQL {
+  const bound = (v: string | undefined, name: string) => {
+    if (!v) return null;
+    const t = Date.parse(v);
+    if (!Number.isFinite(t)) throw err.validation(`${name} must be a date and time (ISO 8601)`);
+    return new Date(t);
+  };
+  const from = bound(q.from, 'from');
+  const to = bound(q.to, 'to');
+  if (from && to && from >= to) throw err.validation('from must be before to');
+  const at = sql`coalesce(x.in_at, x.expected_at, x.created_at)`;
+  return sql`${from ? sql`${at} >= ${from}` : sql`true`} and ${to ? sql`${at} < ${to}` : sql`true`}`;
+}
 
 /** Roles from the permission map, never by name: hosts decide their visitors' requests; on duty is everyone who does not run the organization. */
 const roleList = (keep: (r: (typeof roles)[number]) => boolean) => sql`(${sql.join(roles.filter(keep).map((r) => sql`${r}`), sql`, `)})`;
@@ -126,7 +148,7 @@ export class VisitsService {
     const { orgId, tx } = this.db.orgCtx();
     const q = parse(listQuery, query);
     const { offset, limit } = pageWindow(query);
-    const where = sql`${filterWhere(q.status ?? 'all')} and ${searchWhere((q.q ?? '').trim())}`;
+    const where = sql`${filterWhere(q.status ?? 'all')} and ${searchWhere((q.q ?? '').trim())} and ${rangeWhere(q)}`;
     const rows = await findVisits(tx, orgId, where, sql`${newestFirst} limit ${limit + 1} offset ${offset}`);
     return toPage(rows.map(toVisit), offset, limit);
   }
@@ -140,9 +162,42 @@ export class VisitsService {
              count(*) filter (where x.status = 'expected')::int as expected,
              count(*) filter (where x.status = 'left')::int as left,
              count(*) filter (where x.status = 'overstay')::int as overstay
-      from (${visitQuery(orgId, searchWhere((q.q ?? '').trim()))}) x`);
+      from (${visitQuery(orgId, sql`${searchWhere((q.q ?? '').trim())} and ${rangeWhere(q)}`)}) x`);
     const r = rows[0] ?? {};
     return { all: Number(r.all ?? 0), on_site: Number(r.on_site ?? 0), expected: Number(r.expected ?? 0), left: Number(r.left ?? 0), overstay: Number(r.overstay ?? 0) };
+  }
+
+  /**
+   * The visits table as CSV (W2, the web console's export), with the same filters as the list. Never
+   * ID numbers. Written to the audit log after the read, with the count but not the search text.
+   */
+  async exportCsv(query: Record<string, unknown>): Promise<string> {
+    const { orgId, tx, userId } = this.db.orgCtx();
+    const q = parse(listQuery, query);
+    const status = q.status ?? 'all';
+    const search = (q.q ?? '').trim();
+    const where = sql`${filterWhere(status)} and ${searchWhere(search)} and ${rangeWhere(q)}`;
+    const rows = await findVisits(tx, orgId, where, sql`${newestFirst} limit ${VISITS_EXPORT_MAX}`);
+    const sites = await tx.execute(sql`select id, name from sites where org_id = ${orgId}`);
+    const siteName = new Map(sites.rows.map((r) => [String(r.id), String(r.name)]));
+    const lines = rows.map((r) => {
+      const v = toVisit(r);
+      return csvRow([
+        v.visitor.name, v.visitor.company, v.visitor.phone, v.hostName, v.purpose, v.status,
+        v.expectedAt, v.inAt, v.outAt, v.passNumber, siteName.get(v.siteId) ?? '',
+      ]);
+    });
+    const filters = [
+      status === 'all' ? null : status,
+      search ? 'with a search' : null,
+      q.from ? `from ${q.from}` : null,
+      q.to ? `to ${q.to}` : null,
+    ].filter(Boolean);
+    await writeAudit(tx, {
+      orgId, actorId: userId, action: 'visits.export', type: 'admin', targetType: 'visits', targetId: status,
+      summary: `${firstName(await this.userName(tx, userId))} exported ${rows.length} visits${filters.length ? ` (${filters.join(', ')})` : ''}`,
+    });
+    return ['visitor,company,phone,host,purpose,status,expected_at,in_at,out_at,pass_number,site', ...lines].join('\n');
   }
 
   async summary() {

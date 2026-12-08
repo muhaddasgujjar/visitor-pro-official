@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { can } from '@/lib/permissions';
 
-import { usePollInterval, useSession, useSessionApi } from '~/components/providers';
+import { usePollInterval, useRole, useSession, useSessionApi } from '~/components/providers';
 
 /**
  * Overview data. Keys start with the organization, so switching organization never shows the last
@@ -16,9 +16,7 @@ function useOrg() {
   return useSession((s) => s.orgId) ?? '';
 }
 
-export function useRole() {
-  return useSession((s) => s.orgs.find((o) => o.id === s.orgId)?.role ?? null);
-}
+export { useRole };
 
 export function useSummary() {
   const { api } = useSessionApi();

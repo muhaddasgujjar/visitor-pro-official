@@ -201,7 +201,12 @@ export type CreateVisitResponse = { visit: Visit; pass: Pass };
 export type RevealIdResponse = { idNumber: string };
 export type Host = { id: string; name: string };
 export type VisitStatusFilter = 'all' | 'on_site' | 'expected' | 'left' | 'overstay';
-export type ListVisitsQuery = PageQuery & { status?: VisitStatusFilter; q?: string };
+/** W2: a time window on the visit's time (in, else expected, else registered): from <= t < to. */
+export type VisitWindow = { from?: ISODateTime; to?: ISODateTime };
+export type ListVisitsQuery = PageQuery & VisitWindow & { status?: VisitStatusFilter; q?: string };
+export type VisitCountsQuery = VisitWindow & { q?: string };
+/** GET /visits/export (W2): the list's filters, as CSV. */
+export type ExportVisitsQuery = VisitWindow & { status?: VisitStatusFilter; q?: string };
 export type CreateVisitInput = {
   visitor: { name: string; phone: string; company?: string; idType?: IdType; idNumber?: string };
   hostId?: string;

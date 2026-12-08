@@ -21,6 +21,11 @@ export function useSession<T>(select: (s: SessionState) => T): T {
   return useStore(useSessionApi().store, select);
 }
 
+/** The signed-in user's role in the active organization. */
+export function useRole() {
+  return useSession((s) => s.orgs.find((o) => o.id === s.orgId)?.role ?? null);
+}
+
 /** True while the WebSocket is connected; queries poll when it is not. */
 export function useLiveConnected(): boolean {
   return useContext(LiveContext);

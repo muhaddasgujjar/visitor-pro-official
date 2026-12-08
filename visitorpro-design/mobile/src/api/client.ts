@@ -142,8 +142,10 @@ export function createApiClient(options: ApiClientOptions) {
     visits: {
       list: (q?: S.ListVisitsQuery) => get<S.Page<S.Visit>>('/visits', q),
       get: (visitId: string) => get<S.VisitDetail>(`/visits/${id(visitId)}`),
-      counts: (q?: string) => get<S.VisitCounts>('/visits/counts', q ? { q } : undefined),
+      /** A search string (the app), or the search with a time window (the web console). */
+      counts: (q?: string | S.VisitCountsQuery) => get<S.VisitCounts>('/visits/counts', typeof q === 'string' ? (q ? { q } : undefined) : q),
       summary: () => get<S.VisitSummary>('/visits/summary'),
+      exportCsv: (q?: S.ExportVisitsQuery) => get<string>('/visits/export', q, { text: true }),
       check: (input: S.RegistrationCheckInput) => post<S.RegistrationCheck>('/visits/check', input),
       create: (input: S.CreateVisitInput, opts?: RequestOptions) => post<S.CreateVisitResponse>('/visits', input, opts),
       revealId: (visitId: string) => post<S.RevealIdResponse>(`/visits/${id(visitId)}/reveal-id`),

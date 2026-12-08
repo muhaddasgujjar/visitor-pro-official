@@ -1,6 +1,6 @@
 'use client';
 
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 import { friendlyMessage } from '@/api/errors';
 import type { VisitStatus } from '@/api/schema';
@@ -16,10 +16,11 @@ export function Card({ children, className }: { children: ReactNode; className?:
   return <section className={cx('rounded-[22px] border border-border bg-surface', className)}>{children}</section>;
 }
 
-export function Button({ variant = 'primary', className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'soft' | 'ghost' }) {
+export function Button({ variant = 'primary', type = 'button', className, ...rest }: ComponentProps<'button'> & { variant?: 'primary' | 'soft' | 'ghost' }) {
   return (
     <button
       {...rest}
+      type={type}
       className={cx(
         'inline-flex min-h-touch items-center justify-center gap-2 rounded-button px-5 text-[15px] font-bold transition disabled:cursor-not-allowed disabled:opacity-60',
         variant === 'primary' && 'bg-primary text-white shadow-[0_8px_18px_rgba(36,86,232,.26)] hover:bg-primary-dark',

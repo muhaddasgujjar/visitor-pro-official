@@ -631,6 +631,8 @@ paths:
           in: query
           schema: { $ref: '#/components/schemas/VisitStatusFilter' }
         - { $ref: '#/components/parameters/Search' }
+        - { $ref: '#/components/parameters/VisitFrom' }
+        - { $ref: '#/components/parameters/VisitTo' }
       responses:
         '200':
           description: Visits
@@ -671,7 +673,11 @@ paths:
       tags: [Visits]
       operationId: visitCounts
       x-milestone: B2
-      parameters: [{ $ref: '#/components/parameters/XOrgId' }, { $ref: '#/components/parameters/Search' }]
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/Search' }
+        - { $ref: '#/components/parameters/VisitFrom' }
+        - { $ref: '#/components/parameters/VisitTo' }
       responses:
         '200':
           description: One count per filter
@@ -681,6 +687,30 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /visits/export:
+    get:
+      tags: [Visits]
+      operationId: exportVisits
+      x-milestone: W2
+      x-permission: reports.view
+      description: >-
+        The visits table as CSV for the web console, with the list's filters, newest first, at most
+        50,000 rows. Never includes ID numbers. Writes a visits.export audit entry.
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/VisitStatusFilter' }
+        - { $ref: '#/components/parameters/Search' }
+        - { $ref: '#/components/parameters/VisitFrom' }
+        - { $ref: '#/components/parameters/VisitTo' }
+      responses:
+        '200':
+          description: CSV
+          content:
+            text/csv:
+              schema: { type: string }
+        default: { $ref: '#/components/responses/Error' }
   /visits/summary:
     get:
       tags: [Visits]
@@ -1590,6 +1620,16 @@ components:
       name: q
       in: query
       schema: { type: string }
+    VisitFrom:
+      name: from
+      in: query
+      description: Only visits whose time (in, else expected, else registered) is at or after this.
+      schema: { $ref: '#/components/schemas/DateTime' }
+    VisitTo:
+      name: to
+      in: query
+      description: Only visits whose time is before this.
+      schema: { $ref: '#/components/schemas/DateTime' }
     OrgIdPath:
       name: orgId
       in: path
