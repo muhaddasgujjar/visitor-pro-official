@@ -1,15 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import type { Visit, VisitStatusFilter } from '@/api/schema';
 import { can } from '@/lib/permissions';
 
 import { useRole } from '~/components/providers';
-import { Avatar, Button, Card, Empty, ErrorState, Loading, StatusChip, cx } from '~/components/ui';
+import { Avatar, Button, Card, ChipGroup, Empty, ErrorState, Loading, Pager, StatusChip } from '~/components/ui';
 import { t } from '~/i18n';
 import { downloadText } from '~/lib/download';
 import { dateTime, dayStart } from '~/lib/format';
+import { useCursorPaging, useDebounced } from '~/lib/hooks';
 
 import { useExportVisits, useFilterCounts, useVisitPage, type VisitFilters } from './queries';
 import { VisitDrawer } from './visit-drawer';
@@ -21,24 +22,12 @@ function when(v: Visit) {
   return dateTime(v.inAt ?? v.expectedAt ?? v.outAt);
 }
 
-function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const id = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(id);
-  }, [value, ms]);
-  return v;
-}
-
 export function Visitors() {
   const role = useRole();
   const [status, setStatus] = useState<VisitStatusFilter>('all');
   const [search, setSearch] = useState('');
   const [fromDay, setFromDay] = useState('');
   const [toDay, setToDay] = useState('');
-  // Cursors of the pages so far, for the filters they were read with; the last is the current page's
-  // (undefined: the first page). Other filters start again at the first page.
-  const [paging, setPaging] = useState<{ key: string; cursors: (string | undefined)[] }>({ key: '', cursors: [undefined] });
   const [openId, setOpenId] = useState<string | null>(null);
   const [exportedKey, setExportedKey] = useState<string | null>(null);
 
@@ -50,12 +39,10 @@ export function Visitors() {
   const filters: VisitFilters = { status, q, from: badDates ? undefined : from, to: badDates ? undefined : to };
   const filterKey = JSON.stringify(filters);
 
-  const cursors = paging.key === filterKey ? paging.cursors : [undefined];
-  const setCursors = (next: (c: (string | undefined)[]) => (string | undefined)[]) => setPaging({ key: filterKey, cursors: next(cursors) });
+  const paging = useCursorPaging(filterKey);
   const exported = exportedKey === filterKey;
 
-  const cursor = cursors[cursors.length - 1];
-  const page = useVisitPage(filters, cursor);
+  const page = useVisitPage(filters, paging.cursor);
   const counts = useFilterCounts(filters);
   const exporter = useExportVisits();
   const canExport = !!role && can(role, 'reports.view');
@@ -120,24 +107,14 @@ export function Visitors() {
             {t('visitors.exported')}
           </p>
         )}
-        <div role="group" aria-label={t('visitors.filters')} className="flex flex-wrap gap-2">
-          {FILTERS.map((f) => (
-            <button
-              key={f}
-              type="button"
-              aria-pressed={status === f}
-              onClick={() => setStatus(f)}
-              className={cx(
-                'min-h-10 rounded-chip px-3.5 text-sm font-bold transition',
-                status === f ? 'bg-ink text-white' : 'bg-surface-tint text-ink-soft hover:text-ink',
-              )}
-            >
-              {t(`visitors.filter.${f}`)}
-              {counts.data && ' '}
-              {counts.data && <span className={cx('ml-1.5', status === f ? 'text-white/70' : 'text-muted')}>{counts.data[f]}</span>}
-            </button>
-          ))}
-        </div>
+        <ChipGroup
+          label={t('visitors.filters')}
+          options={FILTERS}
+          value={status}
+          onChange={setStatus}
+          labelFor={(f) => t(`visitors.filter.${f}`)}
+          counts={counts.data}
+        />
       </Card>
 
       <Card className="overflow-hidden">
@@ -197,21 +174,12 @@ export function Visitors() {
             </table>
           </div>
         )}
-        {(cursors.length > 1 || page.data?.nextCursor) && (
-          <nav aria-label={t('visitors.page', { n: cursors.length })} className="flex items-center justify-end gap-3 border-t border-surface-tint px-5 py-3">
-            <span className="mr-auto text-xs font-bold text-muted">{t('visitors.page', { n: cursors.length })}</span>
-            <Button variant="ghost" disabled={cursors.length <= 1} onClick={() => setCursors((c) => c.slice(0, -1))}>
-              {t('visitors.prev')}
-            </Button>
-            <Button
-              variant="soft"
-              disabled={!page.data?.nextCursor || page.isPlaceholderData}
-              onClick={() => setCursors((c) => [...c, page.data!.nextCursor!])}
-            >
-              {t('visitors.next')}
-            </Button>
-          </nav>
-        )}
+        <Pager
+          page={paging.page}
+          hasNext={!!page.data?.nextCursor && !page.isPlaceholderData}
+          onPrev={paging.prev}
+          onNext={() => page.data?.nextCursor && paging.next(page.data.nextCursor)}
+        />
       </Card>
 
       {openId && <VisitDrawer key={openId} visitId={openId} onClose={() => setOpenId(null)} />}

@@ -1,24 +1,16 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState } from 'react';
 
 import { grantFor } from '@/lib/permissions';
 
+import { DetailRow as Row, Drawer } from '~/components/drawer';
 import { useRole } from '~/components/providers';
 import { Avatar, Button, ErrorState, Loading, StatusChip } from '~/components/ui';
 import { t } from '~/i18n';
 import { dateTime } from '~/lib/format';
 
 import { useRevealId, useVisitDetail } from './queries';
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex justify-between gap-4 border-t border-surface-tint py-2.5 text-sm">
-      <dt className="font-bold text-muted">{label}</dt>
-      <dd className="text-right font-semibold text-ink">{children}</dd>
-    </div>
-  );
-}
 
 /**
  * One visit in a side panel. The ID stays masked until "Show full ID", which calls the audited
@@ -30,43 +22,12 @@ export function VisitDrawer({ visitId, onClose }: { visitId: string; onClose: ()
   const reveal = useRevealId();
   const role = useRole();
   const [revealed, setRevealed] = useState<string | null>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const opener = useRef<Element | null>(null);
-
-  useEffect(() => {
-    opener.current = document.activeElement;
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      // Focus goes back to the row that opened the panel.
-      if (opener.current instanceof HTMLElement) opener.current.focus();
-    };
-  }, [onClose]);
 
   const v = detail.data;
   const mayReveal = !!role && grantFor(role, 'id.view') !== 'none';
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end">
-      <div className="absolute inset-0 bg-ink/30" aria-hidden onClick={onClose} />
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="visit-drawer-title"
-        className="relative flex h-full w-full max-w-[460px] flex-col overflow-y-auto bg-surface p-6 shadow-2xl"
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 id="visit-drawer-title" className="text-lg font-extrabold">
-            {t('visit.title')}
-          </h2>
-          <Button ref={closeRef} variant="ghost" onClick={onClose}>
-            {t('visit.close')}
-          </Button>
-        </div>
+    <Drawer title={t('visit.title')} onClose={onClose}>
         {detail.isPending ? (
           <Loading />
         ) : detail.isError || !v ? (
@@ -137,7 +98,6 @@ export function VisitDrawer({ visitId, onClose }: { visitId: string; onClose: ()
             </ol>
           </>
         )}
-      </aside>
-    </div>
+    </Drawer>
   );
 }

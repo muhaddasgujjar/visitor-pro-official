@@ -83,3 +83,66 @@ export function ErrorState({ error, onRetry, className }: { error: unknown; onRe
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="p-8 text-center text-sm font-semibold text-muted">{children}</p>;
 }
+
+/** Filter chips, one pressed at a time, each with an optional count. */
+export function ChipGroup<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  labelFor,
+  counts,
+}: {
+  label: string;
+  options: readonly T[];
+  value: T;
+  onChange: (v: T) => void;
+  labelFor: (v: T) => string;
+  counts?: Partial<Record<T, number>>;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      {options.map((f) => (
+        <button
+          key={f}
+          type="button"
+          aria-pressed={value === f}
+          onClick={() => onChange(f)}
+          className={cx('min-h-10 rounded-chip px-3.5 text-sm font-bold transition', value === f ? 'bg-ink text-white' : 'bg-surface-tint text-ink-soft hover:text-ink')}
+        >
+          {labelFor(f)}
+          {counts?.[f] !== undefined && ' '}
+          {counts?.[f] !== undefined && <span className={cx('ml-1.5', value === f ? 'text-white/70' : 'text-muted')}>{counts[f]}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Previous and next under a cursor-paged table; hidden while there is only one page. */
+export function Pager({ page, hasNext, onPrev, onNext }: { page: number; hasNext: boolean; onPrev: () => void; onNext: () => void }) {
+  if (page <= 1 && !hasNext) return null;
+  return (
+    <nav aria-label={t('visitors.page', { n: page })} className="flex items-center justify-end gap-3 border-t border-surface-tint px-5 py-3">
+      <span className="mr-auto text-xs font-bold text-muted">{t('visitors.page', { n: page })}</span>
+      <Button variant="ghost" disabled={page <= 1} onClick={onPrev}>
+        {t('visitors.prev')}
+      </Button>
+      <Button variant="soft" disabled={!hasNext} onClick={onNext}>
+        {t('visitors.next')}
+      </Button>
+    </nav>
+  );
+}
+
+/** A small coloured label that always carries its word (never colour alone). */
+export function Tag({ tone, children }: { tone: 'success' | 'primary' | 'muted' | 'danger' | 'warning'; children: ReactNode }) {
+  const style = {
+    success: 'bg-success-soft text-success',
+    primary: 'bg-primary-soft text-primary-dark',
+    muted: 'bg-surface-tint text-muted',
+    danger: 'bg-danger-soft text-danger',
+    warning: 'bg-warning-soft text-warning',
+  }[tone];
+  return <span className={cx('whitespace-nowrap rounded-chip px-[11px] py-[5px] text-xs font-extrabold', style)}>{children}</span>;
+}

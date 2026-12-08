@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
-import { can } from '@/lib/permissions';
+import { can, type Action } from '@/lib/permissions';
 
 import { t } from '~/i18n';
 import { canUseConsole } from '~/lib/access';
@@ -30,6 +30,25 @@ const ICON_PATHS: Record<NavIcon, ReactNode> = {
       <circle cx="9" cy="8" r="3.5" />
       <path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" />
       <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.2.7 3.5 2.6 3.5 5.7" />
+    </>
+  ),
+  truck: (
+    <>
+      <path d="M2 6h11v10H2zM13 10h4l3 3v3h-7" />
+      <circle cx="6.5" cy="17.5" r="2" />
+      <circle cx="16.5" cy="17.5" r="2" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6z" />
+      <path d="M9.5 12.5 11.3 14l3.4-3.8" />
+    </>
+  ),
+  team: (
+    <>
+      <circle cx="12" cy="7.5" r="3.5" />
+      <path d="M5 20c0-3.9 3.1-6.5 7-6.5s7 2.6 7 6.5" />
     </>
   ),
   calendar: (
@@ -138,14 +157,25 @@ function Header({ title }: { title: string }) {
   );
 }
 
-export function Shell({ title, children }: { title: string; children: ReactNode }) {
+/** A page an organization role may not open (e.g. staff on Team after a switch): say so, call nothing. */
+function NotAllowed() {
+  return <p className="rounded-[22px] border border-border bg-surface p-8 text-center text-sm font-semibold text-muted">{t('shell.notAllowed')}</p>;
+}
+
+function Allowed({ needs, children }: { needs: Action; children: ReactNode }) {
+  const role = useSession((s) => s.orgs.find((o) => o.id === s.orgId)?.role);
+  return role && can(role, needs) ? children : <NotAllowed />;
+}
+
+/** `needs`: the permission the page asks for, the same as its sidebar entry. */
+export function Shell({ title, needs, children }: { title: string; needs?: Action; children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
       <Sidebar />
       <div className="min-w-0 flex-1">
         <OfflineBanner />
         <Header title={title} />
-        <main className="px-6 py-6 lg:px-8">{children}</main>
+        <main className="px-6 py-6 lg:px-8">{needs ? <Allowed needs={needs}>{children}</Allowed> : children}</main>
       </div>
     </div>
   );
