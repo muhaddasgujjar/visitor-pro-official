@@ -10,6 +10,9 @@ Open this folder in VS Code (File > Open Folder).
 | tokens/tokens.json | Colors, font, radii, organization-type colors |
 | reference-screens/ | Screenshots of the designed screens (admin and staff) |
 | design/canvas/ | Source of the Claude Design canvas (Main.dc.html is the whole mobile prototype) |
+| mobile/ | The mobile app (Expo, React Native) |
+| backend/ | The API and worker (NestJS, PostgreSQL, Redis); see backend/README.md |
+| web/ | The web console for admins and staff (Next.js, Phase 2); see web/README.md |
 
 Notes
 - The .dc.html files are Claude Design canvas sources. They run inside Claude Design, not in a plain browser. Use them as the reference for layout, copy and flows; the live prototype is https://claude.ai/artifact/ErgdfDgbbrP6UHAHQ88785

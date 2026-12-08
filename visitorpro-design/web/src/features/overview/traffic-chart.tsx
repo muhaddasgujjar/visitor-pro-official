@@ -1,0 +1,87 @@
+'use client';
+
+import { useState } from 'react';
+
+import { t } from '~/i18n';
+
+/**
+ * Check-ins per two-hour bar (one series, so no legend: the title names it). Bars are the primary hue
+ * (validated: 4.9:1 on white), at most 24px wide with a 4px rounded top and a square base on one
+ * baseline. Each bar is focusable and shows its value in a tooltip on hover or focus; the peak bar
+ * carries its value on the cap, and the same numbers are in a table for screen readers.
+ */
+export type TrafficBar = { label: string; count: number };
+
+const PLOT_HEIGHT = 160;
+
+export function TrafficChart({ bars }: { bars: TrafficBar[] }) {
+  const [active, setActive] = useState<number | null>(null);
+  const max = Math.max(0, ...bars.map((b) => b.count));
+  const peak = max > 0 ? bars.findIndex((b) => b.count === max) : -1;
+
+  if (max === 0) return <p className="py-10 text-center text-sm font-semibold text-muted">{t('traffic.empty')}</p>;
+
+  return (
+    <figure className="m-0">
+      <div className="relative flex items-end gap-0.5 border-b border-border-strong px-1" style={{ height: PLOT_HEIGHT + 24 }}>
+        {bars.map((b, i) => {
+          const h = Math.max(b.count === 0 ? 0 : 4, Math.round((b.count / max) * PLOT_HEIGHT));
+          const show = active === i;
+          return (
+            <div key={b.label} className="relative flex h-full flex-1 flex-col items-center justify-end">
+              {(i === peak || show) && (
+                <span className="mb-1 text-xs font-extrabold tabular-nums text-ink" aria-hidden>
+                  {b.count}
+                </span>
+              )}
+              <button
+                type="button"
+                aria-label={t(b.count === 1 ? 'traffic.bar.one' : 'traffic.bar.other', { label: b.label, n: b.count })}
+                onPointerEnter={() => setActive(i)}
+                onPointerLeave={() => setActive(null)}
+                onFocus={() => setActive(i)}
+                onBlur={() => setActive(null)}
+                className="group flex w-full justify-center outline-offset-4"
+                style={{ height: Math.max(h, 12) }}
+              >
+                <span
+                  className="mt-auto block w-full max-w-6 rounded-t-[4px] bg-primary transition-opacity group-hover:opacity-85"
+                  style={{ height: h }}
+                />
+              </button>
+              {show && (
+                <span role="tooltip" className="pointer-events-none absolute -top-2 z-10 -translate-y-full whitespace-nowrap rounded-[10px] bg-ink px-2.5 py-1.5 text-xs text-white shadow-lg">
+                  <strong className="font-extrabold">{b.count}</strong> <span className="text-white/75">· {b.label}</span>
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex gap-0.5 px-1" aria-hidden>
+        {bars.map((b) => (
+          <span key={b.label} className="flex-1 truncate text-center text-[11px] font-bold text-muted">
+            {b.label}
+          </span>
+        ))}
+      </div>
+      <table className="sr-only">
+        <caption>{t('traffic.table')}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{t('traffic.col.time')}</th>
+            <th scope="col">{t('traffic.col.count')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {bars.map((b) => (
+            <tr key={b.label}>
+              <td>{b.label}</td>
+              <td>{b.count}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  );
+}

@@ -169,7 +169,7 @@ anything but `https://`.
    `docker compose up`) and allow port 8333 through the firewall like port 3000.
    - **Web preview in a browser** (`npx expo start --web`, port 8082): the browser calls the API from
      another origin, so the API must allow it. `CORS_ORIGINS` (comma-separated exact origins) is
-     unset by default; `docker-compose.yml` sets `http://localhost:8082`. The camera, photos and
+     unset by default; `docker-compose.yml` sets `http://localhost:8082` and `http://localhost:3001` (the web console, `../web`). The camera, photos and
      secure storage are not available on web (a reload signs you out).
 3. Restart Metro with a clean cache so the new value is picked up: `npx expo start -c`.
 4. Sign in as `sara.qureshi` / `visitorpro`.

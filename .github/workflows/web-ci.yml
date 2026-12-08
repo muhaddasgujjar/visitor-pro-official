@@ -1,0 +1,65 @@
+name: Web CI
+
+# The web console shares the API client, types, permission map, strings and mock API with the mobile
+# app (visitorpro-design/mobile/src), so changes there run these checks too.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'visitorpro-design/web/**'
+      - 'visitorpro-design/tokens/**'
+      - 'visitorpro-design/mobile/src/api/**'
+      - 'visitorpro-design/mobile/src/i18n/**'
+      - 'visitorpro-design/mobile/src/lib/**'
+      - 'visitorpro-design/mobile/src/mocks/**'
+      - 'visitorpro-design/mobile/src/features/playbooks/**'
+      - '.github/workflows/web-ci.yml'
+  pull_request:
+    paths:
+      - 'visitorpro-design/web/**'
+      - 'visitorpro-design/tokens/**'
+      - 'visitorpro-design/mobile/src/api/**'
+      - 'visitorpro-design/mobile/src/i18n/**'
+      - 'visitorpro-design/mobile/src/lib/**'
+      - 'visitorpro-design/mobile/src/mocks/**'
+      - 'visitorpro-design/mobile/src/features/playbooks/**'
+      - '.github/workflows/web-ci.yml'
+
+concurrency:
+  group: web-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, type-check, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: visitorpro-design/web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: visitorpro-design/web/package-lock.json
+
+      # Only this folder is installed: the shared mobile modules need no packages of the mobile app's own.
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
