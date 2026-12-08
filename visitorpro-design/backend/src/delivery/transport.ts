@@ -17,13 +17,18 @@ export type PushOut = { token: string; title: string; body: string; data: PushDa
 /** Per phone: unregistered means the token is gone for good (the app was removed). */
 export type PushResult = { token: string; ok: boolean; unregistered: boolean };
 
+/** An image the HTML shows with <img src="cid:contentId">; content is base64. */
+export type InlineImage = { filename: string; content: string; contentType: string; contentId: string };
+/** The richer parts of an email: an HTML body (the text stays as its plain-text part) and inline images. */
+export type EmailExtra = { html?: string; inline?: InlineImage[]; idempotencyKey?: string };
+
 export type Sent =
-  | { kind: 'email'; to: string; subject: string; text: string; at: Date }
+  | { kind: 'email'; to: string; subject: string; text: string; html?: string; inline?: string[]; at: Date }
   | { kind: 'sms' | 'whatsapp'; to: string; text: string; at: Date }
   | { kind: 'push'; token: string; title: string; body: string; data: PushData; at: Date };
 
 export interface Transport {
-  email(to: string, subject: string, text: string): Promise<SendResult>;
+  email(to: string, subject: string, text: string, extra?: EmailExtra): Promise<SendResult>;
   sms(to: string, text: string): Promise<SendResult>;
   whatsapp(to: string, text: string): Promise<SendResult>;
   push(messages: PushOut[]): Promise<PushResult[]>;
@@ -41,8 +46,8 @@ export class MemoryTransport implements Transport {
     if (this.sent.length > 500) this.sent.shift();
   }
 
-  async email(to: string, subject: string, text: string): Promise<SendResult> {
-    this.keep({ kind: 'email', to, subject, text, at: new Date() });
+  async email(to: string, subject: string, text: string, extra?: EmailExtra): Promise<SendResult> {
+    this.keep({ kind: 'email', to, subject, text, html: extra?.html, inline: extra?.inline?.map((i) => i.contentId), at: new Date() });
     return { ok: true };
   }
 
@@ -69,9 +74,10 @@ export class ConsoleTransport extends MemoryTransport {
     process.stdout.write(`\n--- ${head}\n${text}\n---\n`);
   }
 
-  override async email(to: string, subject: string, text: string): Promise<SendResult> {
-    this.print(`mail to ${to}: ${subject}`, text);
-    return super.email(to, subject, text);
+  override async email(to: string, subject: string, text: string, extra?: EmailExtra): Promise<SendResult> {
+    this.print(`mail to ${to}: ${subject}`, extra?.html ? `${text}
+(plus an HTML version${extra.inline?.length ? ' with the QR code' : ''})` : text);
+    return super.email(to, subject, text, extra);
   }
 
   override async sms(to: string, text: string): Promise<SendResult> {
@@ -119,11 +125,24 @@ export class LiveTransport implements Transport {
     private readonly fetchFn: Fetch = fetch,
   ) {}
 
-  async email(to: string, subject: string, text: string): Promise<SendResult> {
+  async email(to: string, subject: string, text: string, extra?: EmailExtra): Promise<SendResult> {
+    const attachments = extra?.inline?.map((i) => ({ filename: i.filename, content: i.content, content_type: i.contentType, content_id: i.contentId }));
     const { status } = await call(this.fetchFn, 'Resend', 'https://api.resend.com/emails', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${this.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: this.env.MAIL_FROM, to: [to], subject, text }),
+      headers: {
+        Authorization: `Bearer ${this.env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+        // A retry after a timeout must not send the email twice.
+        ...(extra?.idempotencyKey ? { 'Idempotency-Key': extra.idempotencyKey } : {}),
+      },
+      body: JSON.stringify({
+        from: this.env.MAIL_FROM,
+        to: [to],
+        subject,
+        text,
+        ...(extra?.html ? { html: extra.html } : {}),
+        ...(attachments?.length ? { attachments } : {}),
+      }),
     });
     return status === 0 ? { ok: false, permanent: false, error: 'Resend did not answer' } : fromStatus(status, 'Resend');
   }
@@ -187,8 +206,8 @@ export class MixedTransport implements Transport {
     private readonly on: { email: boolean; sms: boolean; whatsapp: boolean },
   ) {}
 
-  email(to: string, subject: string, text: string) {
-    return (this.on.email ? this.live : this.fallback).email(to, subject, text);
+  email(to: string, subject: string, text: string, extra?: EmailExtra) {
+    return (this.on.email ? this.live : this.fallback).email(to, subject, text, extra);
   }
 
   sms(to: string, text: string) {

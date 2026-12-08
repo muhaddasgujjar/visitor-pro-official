@@ -17,11 +17,13 @@ import { sha256Hex } from '../common/crypto';
 import { err } from '../common/errors';
 import { firstName, pageWindow, parse, text, toPage, type Page } from '../common/http';
 import { can, grantFor, roles } from '../common/permissions';
+import { ENV, type Env } from '../config/env';
 import { DbService, isUuid, type Tx } from '../db/db.service';
 import { KeysService } from '../keys/keys.service';
 import { findVisits, toVisit, type Visit } from '../visits/visits.sql';
 import { VisitsService } from '../visits/visits.service';
 import { Messenger, type Sent, type ShareMessage } from './messenger';
+import { passEmail, passEmailText, type PassEmail } from './pass-email';
 import {
   channels,
   filterWhere,
@@ -99,6 +101,7 @@ export class PassesService {
     @Inject(VisitsService) private readonly visits: VisitsService,
     @Inject(Messenger) private readonly messenger: Messenger,
     @Inject(AlertsService) private readonly alerts: AlertsService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   // ----- pre-booking -----
@@ -129,8 +132,8 @@ export class PassesService {
       insert into visits (id, org_id, visitor_id, host_id, registered_by, site_id, purpose, status, expected_at, email)
       values (${visitId}, ${orgId}, ${String(visitor.rows[0]!.id)}, ${hostId}, ${userId}, ${siteId}, ${b.purpose}, 'expected', ${expectedAt}, ${email || null})`);
     const { pass, code } = await this.issueWithCode(tx, { orgId, visitId, siteId, validFrom: expectedAt, userId });
-    const text = `Your visitor pass ${pass.number} for ${await this.orgName(tx, orgId)}. Show the QR code at the gate, or give the code ${code}.`;
-    const { via: deliveredVia, share } = await this.deliver(tx, orgId, pass.id, b.channel, { phone: b.phone ?? '', email: email || null }, text);
+    const { text, email: card } = await this.inviteMessage(tx, orgId, await this.find(tx, orgId, pass.id), code);
+    const { via: deliveredVia, share } = await this.deliver(tx, orgId, pass.id, b.channel, { phone: b.phone ?? '', email: email || null }, text, card);
     await writeAudit(tx, {
       orgId, actorId: userId, action: 'pass.issue', type: 'passes', targetType: 'pass', targetId: pass.id,
       summary: `${firstName(await this.visits.userName(tx, userId))} issued pass ${pass.number} to ${b.name}`,
@@ -269,8 +272,8 @@ export class PassesService {
     if (!resendChannelsOf(p.visitStoredStatus, p.email).includes(channel)) throw err.validation('There is no email address for this visitor');
     const code = await this.freshCode(tx, orgId);
     await tx.execute(sql`update passes set one_time_code_hash = ${this.keys.passCodeHash(orgId, code)} where org_id = ${orgId} and id = ${p.id}`);
-    const text = `Your visitor pass ${p.number} for ${await this.orgName(tx, orgId)}. Show the QR code at the gate, or give the code ${code}.`;
-    const { via: deliveredVia, share } = await this.deliver(tx, orgId, p.id, channel, { phone: p.visitorPhone, email: p.email }, text);
+    const { text, email: card } = await this.inviteMessage(tx, orgId, p, code);
+    const { via: deliveredVia, share } = await this.deliver(tx, orgId, p.id, channel, { phone: p.visitorPhone, email: p.email }, text, card);
     await writeAudit(tx, {
       orgId, actorId: userId, action: 'pass.resend', type: 'passes', targetType: 'pass', targetId: p.id,
       summary: `${firstName(await this.visits.userName(tx, userId))} resent pass ${p.number} to ${p.visitorName} by ${CHANNEL_NAME[deliveredVia]}`,
@@ -318,10 +321,35 @@ export class PassesService {
   }
 
   /** Sends a message about a pass and records the channel actually used (WhatsApp falls back to SMS). */
-  async deliver(tx: Tx, orgId: string, passId: string, channel: Channel, to: { phone: string; email: string | null }, text: string): Promise<Sent> {
-    const sent = await this.messenger.send(tx, orgId, channel, to, text, passId);
+  async deliver(
+    tx: Tx,
+    orgId: string,
+    passId: string,
+    channel: Channel,
+    to: { phone: string; email: string | null },
+    text: string,
+    email: PassEmail | null = null,
+  ): Promise<Sent> {
+    const sent = await this.messenger.send(tx, orgId, channel, to, text, passId, email);
     await tx.execute(sql`update passes set delivered_via = ${sent.via} where org_id = ${orgId} and id = ${passId}`);
     return sent;
+  }
+
+  /** The invite: plain text for WhatsApp and SMS, and the HTML card with the QR code for email. */
+  private async inviteMessage(tx: Tx, orgId: string, p: PassRow, code: string): Promise<{ text: string; email: PassEmail }> {
+    const input = {
+      orgName: await this.orgName(tx, orgId),
+      visitorName: p.visitorName,
+      number: p.number,
+      code,
+      validFrom: p.validFrom,
+      validTo: p.validTo,
+      siteName: p.siteName,
+      hostName: p.hostName,
+      purpose: p.purpose,
+      timeZone: this.env.APP_TIMEZONE,
+    };
+    return { text: passEmailText(input), email: passEmail(input, p.qrToken) };
   }
 
   /** A message to a visitor about no pass in particular (a declined request). */

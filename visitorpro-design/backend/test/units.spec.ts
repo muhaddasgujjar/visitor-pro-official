@@ -147,6 +147,16 @@ describe('live transport (providers over HTTPS)', () => {
     expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ from: 'VisitorPro <no-reply@example.com>', to: ['a@example.com'], subject: 'Subject', text: 'Text' });
   });
 
+  it('sends HTML with inline images and an idempotency key through Resend', async () => {
+    calls.length = 0;
+    const inline = [{ filename: 'pass-qr.png', content: 'iVBOR', contentType: 'image/png', contentId: 'pass-qr' }];
+    await new LiveTransport(env, answer(200, { id: 'x' })).email('a@example.com', 'S', 'T', { html: '<p>H</p>', inline, idempotencyKey: 'outbox/1' });
+    expect((calls[0]!.init.headers as Record<string, string>)['Idempotency-Key']).toBe('outbox/1');
+    expect(JSON.parse(String(calls[0]!.init.body))).toMatchObject({
+      text: 'T', html: '<p>H</p>', attachments: [{ filename: 'pass-qr.png', content: 'iVBOR', content_type: 'image/png', content_id: 'pass-qr' }],
+    });
+  });
+
   it('pushes through Expo and reports tokens that are no longer registered', async () => {
     calls.length = 0;
     const tickets = { data: [{ status: 'ok' }, { status: 'error', details: { error: 'DeviceNotRegistered' } }] };

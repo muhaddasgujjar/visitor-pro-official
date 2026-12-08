@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { ENV, type Env } from '../config/env';
 import type { Tx } from '../db/db.service';
 import { failsWhatsAppInTests } from '../delivery/transport';
+import type { PassEmail } from './pass-email';
 import type { Channel } from './passes.sql';
 
 /** A message the staff member's own phone sends (PHONE_MESSAGES=device). Holds the one-time code: never logged or stored. */
@@ -16,6 +17,9 @@ export type Sent = { via: Channel; share: ShareMessage | null };
  * (B7). A WhatsApp message that cannot be delivered falls back to SMS in the worker, which then
  * records SMS as the pass's delivered_via.
  *
+ * An email about a pass carries an HTML card with its QR code (pass-email.ts), kept in the outbox
+ * row's data until the worker sends it; the row is deleted once sent.
+ *
  * The answer says which channel was used. With the memory and console transports WhatsApp fails for
  * numbers ending 0000 (the same test hook as the app's mock server), so that answer already says SMS.
  */
@@ -27,15 +31,23 @@ export class Messenger {
    * Queues the message and returns the channel it is going out on, plus, when PHONE_MESSAGES is
    * device, the WhatsApp or SMS message for the caller's phone to send (nothing is queued for it).
    */
-  async send(tx: Tx, orgId: string, channel: Channel, to: { phone: string; email: string | null }, text: string, passId: string | null = null): Promise<Sent> {
+  async send(
+    tx: Tx,
+    orgId: string,
+    channel: Channel,
+    to: { phone: string; email: string | null },
+    text: string,
+    passId: string | null = null,
+    email: PassEmail | null = null,
+  ): Promise<Sent> {
     if (channel !== 'email' && this.env.PHONE_MESSAGES === 'device') {
       return { via: channel, share: { channel, phone: to.phone.replace(/\s/g, ''), text } };
     }
     const used: Channel = channel === 'whatsapp' && this.env.MAIL_TRANSPORT !== 'live' && failsWhatsAppInTests(to.phone) ? 'sms' : channel;
     const recipient = used === 'email' ? (to.email ?? '') : to.phone;
     await tx.execute(sql`
-      insert into outbox (org_id, kind, channel, recipient, body, pass_id)
-      values (${orgId}, 'message', ${used}, ${recipient}, ${text}, ${passId})`);
+      insert into outbox (org_id, kind, channel, recipient, body, pass_id, data)
+      values (${orgId}, 'message', ${used}, ${recipient}, ${text}, ${passId}, ${JSON.stringify(used === 'email' && email ? { email } : {})}::jsonb)`);
     return { via: used, share: null };
   }
 }

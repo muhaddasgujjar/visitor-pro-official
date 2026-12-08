@@ -1,10 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
+import QRCode from 'qrcode';
 
 import { RedisService } from '../common/redis.service';
 import { safeError } from '../delivery/safe-error';
 import { EVENTS_CHANNEL, type LiveEvent } from '../delivery/events';
-import { TRANSPORT, type Channel, type PushData, type SendResult, type Transport } from '../delivery/transport';
+import { TRANSPORT, type Channel, type EmailExtra, type PushData, type SendResult, type Transport } from '../delivery/transport';
+import { QR_CID, type PassEmail } from '../passes/pass-email';
 import { WorkerDb } from './worker-db';
 
 
@@ -89,7 +91,7 @@ export class OutboxWorker {
     const channel = row.channel as Channel;
     const to = row.recipient ?? '';
     const result =
-      channel === 'email' ? await this.transport.email(to, 'Your VisitorPro gate pass', row.body)
+      channel === 'email' ? await this.email(row, to)
       : channel === 'sms' ? await this.transport.sms(to, row.body)
       : await this.transport.whatsapp(to, row.body);
     if (result.ok) {
@@ -112,6 +114,19 @@ export class OutboxWorker {
       return;
     }
     await this.failed(row, result);
+  }
+
+  /** A pass email carries its HTML card and the QR code as an inline PNG; older rows are plain text. */
+  private async email(row: Row, to: string): Promise<SendResult> {
+    const card = row.data.email as PassEmail | undefined;
+    if (!card) return this.transport.email(to, 'Your VisitorPro gate pass', row.body, { idempotencyKey: `outbox/${row.id}` });
+    const png = await QRCode.toBuffer(card.qr, { type: 'png', width: 440, margin: 2, errorCorrectionLevel: 'M' });
+    const extra: EmailExtra = {
+      html: card.html,
+      inline: [{ filename: 'pass-qr.png', content: png.toString('base64'), contentType: 'image/png', contentId: QR_CID }],
+      idempotencyKey: `outbox/${row.id}`,
+    };
+    return this.transport.email(to, card.subject, row.body, extra);
   }
 
   private async push(row: Row) {
