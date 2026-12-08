@@ -253,7 +253,13 @@ export type Pass = {
   status: PassStatus;
 };
 /** `deliveredVia` differs from the channel asked for when WhatsApp failed and SMS was used (UC-06). */
-export type InviteResponse = { visit: Visit; pass: Pass; deliveredVia: InviteChannel };
+export type InviteResponse = { visit: Visit; pass: Pass; deliveredVia: InviteChannel; share: ShareMessage | null };
+/**
+ * A WhatsApp or SMS invite for this phone to send: the server is set to let staff phones send them
+ * (PHONE_MESSAGES=device). The app opens WhatsApp or the SMS app with it filled in. The text holds
+ * the one-time code: never store or log it. Null for email, or when the server sends them itself.
+ */
+export type ShareMessage = { channel: 'whatsapp' | 'sms'; phone: string; text: string };
 
 /** `expired` also covers an active pass whose window has ended. */
 export type PassStatusFilter = 'all' | 'active' | 'used' | 'expired' | 'revoked';
@@ -278,7 +284,7 @@ export type PassDetail = PassListItem & {
 export type RevokePassInput = { reason: string };
 /** Milestone 7: POST /passes/:id/resend, by the same channel or another. Returns the pass and how it was delivered (WhatsApp may fall back to SMS). */
 export type ResendPassInput = { channel: InviteChannel };
-export type ResendPassResponse = { pass: PassDetail; deliveredVia: InviteChannel };
+export type ResendPassResponse = { pass: PassDetail; deliveredVia: InviteChannel; share: ShareMessage | null };
 
 /**
  * Scan results (FR-12). `not_yet_valid`: more than the early-arrival grace before the window opens.

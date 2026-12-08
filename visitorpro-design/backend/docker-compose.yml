@@ -70,6 +70,9 @@ services:
       # Messages are printed to this log unless MAIL_TRANSPORT=live is set in a git-ignored .env next to
       # this file, with the Resend and/or Twilio keys; a channel without its keys stays printed.
       MAIL_TRANSPORT: ${MAIL_TRANSPORT:-console}
+      # device: WhatsApp and SMS invites open on the staff member's own phone (no Twilio account);
+      # provider: the worker sends them through Twilio.
+      PHONE_MESSAGES: ${PHONE_MESSAGES:-device}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}
       TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}

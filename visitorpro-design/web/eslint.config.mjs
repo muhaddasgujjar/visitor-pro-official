@@ -7,7 +7,7 @@ import nextTs from 'eslint-config-next/typescript';
  * no Expo) may be imported from there; anything else would break the web build. Tests may also use
  * the mobile app's mock API, which follows the same contract as the real one.
  */
-const SHARED = ['api/client', 'api/schema', 'api/errors', 'i18n', 'lib/permissions', 'lib/validation', 'features/playbooks', 'features/playbooks/types'];
+const SHARED = ['api/client', 'api/schema', 'api/errors', 'i18n', 'lib/permissions', 'lib/shareLink', 'lib/validation', 'features/playbooks', 'features/playbooks/types'];
 const TEST_ONLY = ['mocks/db', 'mocks/mockFetch', 'mocks/runtime'];
 
 const only = (allowed) => ({

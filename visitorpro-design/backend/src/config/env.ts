@@ -31,6 +31,12 @@ const schema = z
     /** live transport: email through Resend. */
     RESEND_API_KEY: z.string().min(1).optional(),
     MAIL_FROM: z.string().min(3).optional(),
+    /**
+     * Who sends pass invites by WhatsApp and SMS: provider (the worker, through Twilio) or device (the
+     * API answers with the message and the staff member's phone opens WhatsApp or the SMS app with it
+     * filled in; no provider account needed). Email always goes through the transport.
+     */
+    PHONE_MESSAGES: z.enum(['provider', 'device']).default('provider'),
     /** live transport: SMS and WhatsApp through Twilio. */
     TWILIO_ACCOUNT_SID: z.string().min(1).optional(),
     TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
@@ -85,7 +91,8 @@ const schema = z
     // Production needs every provider. In development a channel without its settings is printed
     // instead (see transportFor), so email can go live before the Twilio account is ready.
     if (env.MAIL_TRANSPORT === 'live' && env.NODE_ENV === 'production') {
-      for (const k of ['RESEND_API_KEY', 'MAIL_FROM', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_SMS_FROM', 'TWILIO_WHATSAPP_FROM'] as const) {
+      const twilio = env.PHONE_MESSAGES === 'provider' ? (['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_SMS_FROM', 'TWILIO_WHATSAPP_FROM'] as const) : [];
+      for (const k of ['RESEND_API_KEY', 'MAIL_FROM', ...twilio] as const) {
         if (!env[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'is required when MAIL_TRANSPORT is live in production' });
       }
     }

@@ -8,6 +8,7 @@ import type { InviteChannel, PassDetail, PassStatus } from '@/api/schema';
 import { Avatar, Banner, Button, Card, Chip, Input, QueryView, Screen, Sheet, Text, useToast } from '@/components/ui';
 import { t, type TranslationKey } from '@/i18n';
 import { useIsOffline } from '@/lib/network';
+import { openShare } from '@/lib/shareMessage';
 import { can } from '@/lib/permissions';
 import { useRole, useSessionStore } from '@/store/session';
 import { colors, radius, spacing } from '@/theme';
@@ -180,7 +181,15 @@ function ResendSheet({ pass, visible, onClose }: { pass: PassDetail; visible: bo
     if (!channel || offline) return;
     setError(null);
     resend.mutate(channel, {
-      onSuccess: ({ deliveredVia }) => {
+      onSuccess: async ({ deliveredVia, share }) => {
+        if (share) {
+          // The server left WhatsApp or SMS to this phone: open it with the new code filled in.
+          const via = t(channelLabel[share.channel]);
+          if (await openShare(share)) toast.show(t('pass.resentShare', { via }), 'success');
+          else toast.show(t('share.failed', { app: via }), 'warning');
+          close();
+          return;
+        }
         toast.show(t(deliveredVia === channel ? 'pass.resent' : 'pass.resentFallback', { via: t(channelLabel[deliveredVia]) }), deliveredVia === channel ? 'success' : 'warning');
         close();
       },

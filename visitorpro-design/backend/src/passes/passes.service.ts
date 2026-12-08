@@ -21,7 +21,7 @@ import { DbService, isUuid, type Tx } from '../db/db.service';
 import { KeysService } from '../keys/keys.service';
 import { findVisits, toVisit, type Visit } from '../visits/visits.sql';
 import { VisitsService } from '../visits/visits.service';
-import { Messenger } from './messenger';
+import { Messenger, type Sent, type ShareMessage } from './messenger';
 import {
   channels,
   filterWhere,
@@ -103,7 +103,7 @@ export class PassesService {
 
   // ----- pre-booking -----
 
-  async invite(body: unknown): Promise<{ visit: Visit; pass: Pass; deliveredVia: Channel }> {
+  async invite(body: unknown): Promise<{ visit: Visit; pass: Pass; deliveredVia: Channel; share: ShareMessage | null }> {
     const { orgId, tx, userId, siteId: memberSite } = this.db.orgCtx();
     const b = parse(createInvite, body);
     const phone = (b.phone ?? '').replace(/\s/g, '');
@@ -130,13 +130,13 @@ export class PassesService {
       values (${visitId}, ${orgId}, ${String(visitor.rows[0]!.id)}, ${hostId}, ${userId}, ${siteId}, ${b.purpose}, 'expected', ${expectedAt}, ${email || null})`);
     const { pass, code } = await this.issueWithCode(tx, { orgId, visitId, siteId, validFrom: expectedAt, userId });
     const text = `Your visitor pass ${pass.number} for ${await this.orgName(tx, orgId)}. Show the QR code at the gate, or give the code ${code}.`;
-    const deliveredVia = await this.deliver(tx, orgId, pass.id, b.channel, { phone: b.phone ?? '', email: email || null }, text);
+    const { via: deliveredVia, share } = await this.deliver(tx, orgId, pass.id, b.channel, { phone: b.phone ?? '', email: email || null }, text);
     await writeAudit(tx, {
       orgId, actorId: userId, action: 'pass.issue', type: 'passes', targetType: 'pass', targetId: pass.id,
       summary: `${firstName(await this.visits.userName(tx, userId))} issued pass ${pass.number} to ${b.name}`,
     });
     const [v] = await findVisits(tx, orgId, sql`x.id = ${visitId}`);
-    return { visit: toVisit(v!), pass, deliveredVia };
+    return { visit: toVisit(v!), pass, deliveredVia, share };
   }
 
   // ----- reads -----
@@ -260,7 +260,7 @@ export class PassesService {
    * Sends the invite again, by the same channel or another. Only the code's hash is stored, so the
    * message carries a new one-time code and the old one stops working.
    */
-  async resend(passId: string, body: unknown): Promise<{ pass: PassDetail; deliveredVia: Channel }> {
+  async resend(passId: string, body: unknown): Promise<{ pass: PassDetail; deliveredVia: Channel; share: ShareMessage | null }> {
     const { orgId, tx, userId } = this.db.orgCtx();
     const p = await this.find(tx, orgId, passId, true);
     const { channel } = parse(resendInput, body);
@@ -270,12 +270,12 @@ export class PassesService {
     const code = await this.freshCode(tx, orgId);
     await tx.execute(sql`update passes set one_time_code_hash = ${this.keys.passCodeHash(orgId, code)} where org_id = ${orgId} and id = ${p.id}`);
     const text = `Your visitor pass ${p.number} for ${await this.orgName(tx, orgId)}. Show the QR code at the gate, or give the code ${code}.`;
-    const deliveredVia = await this.deliver(tx, orgId, p.id, channel, { phone: p.visitorPhone, email: p.email }, text);
+    const { via: deliveredVia, share } = await this.deliver(tx, orgId, p.id, channel, { phone: p.visitorPhone, email: p.email }, text);
     await writeAudit(tx, {
       orgId, actorId: userId, action: 'pass.resend', type: 'passes', targetType: 'pass', targetId: p.id,
       summary: `${firstName(await this.visits.userName(tx, userId))} resent pass ${p.number} to ${p.visitorName} by ${CHANNEL_NAME[deliveredVia]}`,
     });
-    return { pass: toDetail(await this.find(tx, orgId, p.id)), deliveredVia };
+    return { pass: toDetail(await this.find(tx, orgId, p.id)), deliveredVia, share };
   }
 
   // ----- helpers -----
@@ -318,14 +318,14 @@ export class PassesService {
   }
 
   /** Sends a message about a pass and records the channel actually used (WhatsApp falls back to SMS). */
-  async deliver(tx: Tx, orgId: string, passId: string, channel: Channel, to: { phone: string; email: string | null }, text: string): Promise<Channel> {
-    const deliveredVia = await this.messenger.send(tx, orgId, channel, to, text, passId);
-    await tx.execute(sql`update passes set delivered_via = ${deliveredVia} where org_id = ${orgId} and id = ${passId}`);
-    return deliveredVia;
+  async deliver(tx: Tx, orgId: string, passId: string, channel: Channel, to: { phone: string; email: string | null }, text: string): Promise<Sent> {
+    const sent = await this.messenger.send(tx, orgId, channel, to, text, passId);
+    await tx.execute(sql`update passes set delivered_via = ${sent.via} where org_id = ${orgId} and id = ${passId}`);
+    return sent;
   }
 
   /** A message to a visitor about no pass in particular (a declined request). */
-  messageVisitor(tx: Tx, orgId: string, channel: Channel, to: { phone: string; email: string | null }, text: string): Promise<Channel> {
+  messageVisitor(tx: Tx, orgId: string, channel: Channel, to: { phone: string; email: string | null }, text: string): Promise<Sent> {
     return this.messenger.send(tx, orgId, channel, to, text);
   }
 

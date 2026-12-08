@@ -6,6 +6,10 @@ import type { Tx } from '../db/db.service';
 import { failsWhatsAppInTests } from '../delivery/transport';
 import type { Channel } from './passes.sql';
 
+/** A message the staff member's own phone sends (PHONE_MESSAGES=device). Holds the one-time code: never logged or stored. */
+export type ShareMessage = { channel: 'whatsapp' | 'sms'; phone: string; text: string };
+export type Sent = { via: Channel; share: ShareMessage | null };
+
 /**
  * Pass invites to visitors by WhatsApp, SMS or email (UC-06). The message goes to the outbox in the
  * request's own transaction (a request that fails sends nothing); the worker delivers it with retries
@@ -19,13 +23,19 @@ import type { Channel } from './passes.sql';
 export class Messenger {
   constructor(@Inject(ENV) private readonly env: Env) {}
 
-  /** Queues the message; returns the channel it is going out on. */
-  async send(tx: Tx, orgId: string, channel: Channel, to: { phone: string; email: string | null }, text: string, passId: string | null = null): Promise<Channel> {
+  /**
+   * Queues the message and returns the channel it is going out on, plus, when PHONE_MESSAGES is
+   * device, the WhatsApp or SMS message for the caller's phone to send (nothing is queued for it).
+   */
+  async send(tx: Tx, orgId: string, channel: Channel, to: { phone: string; email: string | null }, text: string, passId: string | null = null): Promise<Sent> {
+    if (channel !== 'email' && this.env.PHONE_MESSAGES === 'device') {
+      return { via: channel, share: { channel, phone: to.phone.replace(/\s/g, ''), text } };
+    }
     const used: Channel = channel === 'whatsapp' && this.env.MAIL_TRANSPORT !== 'live' && failsWhatsAppInTests(to.phone) ? 'sms' : channel;
     const recipient = used === 'email' ? (to.email ?? '') : to.phone;
     await tx.execute(sql`
       insert into outbox (org_id, kind, channel, recipient, body, pass_id)
       values (${orgId}, 'message', ${used}, ${recipient}, ${text}, ${passId})`);
-    return used;
+    return { via: used, share: null };
   }
 }

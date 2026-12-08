@@ -553,6 +553,10 @@ export const en = {
   'prebook.send': 'Send invite',
   'prebook.offline': 'You are offline. Pre-registering needs a connection to send the invite.',
   'prebook.sent': 'Invite sent to {{name}} by {{channel}}.',
+  'prebook.ready': 'Pass ready. Send it to {{name}} on {{channel}}: the message is filled in, just tap Send.',
+  'share.whatsapp': 'Send on WhatsApp',
+  'share.sms': 'Send by SMS',
+  'share.failed': 'Could not open {{app}}. Check it is installed, then try again.',
   'prebook.sentFallback': '{{from}} could not be delivered, so the invite was sent by {{to}}.',
   'scan.title': 'Scan gate pass',
   'scan.hint': 'Point the camera at the visitor’s QR pass',
@@ -1099,6 +1103,7 @@ export const en = {
   'pass.resendOffline': 'Sending needs a connection.',
   'pass.resendBy': 'Send by {{via}}',
   'pass.resent': 'Invite sent again by {{via}}',
+  'pass.resentShare': 'New code ready. {{via}} is open: tap Send.',
   'pass.resentFallback': 'WhatsApp failed, so the invite went by {{via}}',
 
   // Milestone 7: home manage grid and profile links

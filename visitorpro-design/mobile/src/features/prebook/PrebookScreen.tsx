@@ -6,12 +6,13 @@ import { useForm, useWatch } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
 import { api, friendlyMessage, newIdempotencyKey } from '@/api';
-import type { Host, InviteResponse } from '@/api/schema';
+import type { Host, InviteResponse, ShareMessage } from '@/api/schema';
 import { FormInput } from '@/components/form/FormInput';
 import { Banner, Button, Chip, ErrorState, LoadingState, Screen, Text, useToast } from '@/components/ui';
 import { getPlaybook } from '@/features/playbooks';
 import { t } from '@/i18n';
 import { useIsOffline } from '@/lib/network';
+import { openShare } from '@/lib/shareMessage';
 import { useActiveOrg, useSessionStore } from '@/store/session';
 import { spacing } from '@/theme';
 
@@ -46,6 +47,9 @@ function PrebookFlow({ hosts }: { hosts: Host[] }) {
   const days = bookingDays(now);
   const [key, setKey] = useState(newIdempotencyKey);
   const [result, setResult] = useState<InviteResponse | null>(null);
+  const sendShare = async (share: ShareMessage) => {
+    if (!(await openShare(share))) toast.show(t('share.failed', { app: t(channelLabel[share.channel]) }), 'warning');
+  };
 
   const form = useForm<PrebookForm>({
     resolver: zodResolver(prebookSchema),
@@ -84,6 +88,8 @@ function PrebookFlow({ hosts }: { hosts: Host[] }) {
       ),
     onSuccess: (r) => {
       setResult(r);
+      // The server left WhatsApp or SMS to this phone: open it with the message filled in.
+      if (r.share) void sendShare(r.share);
       void client.invalidateQueries({ queryKey: visitsKey(org?.id ?? null) });
       void client.invalidateQueries({ queryKey: passesKey(org?.id ?? null) });
     },
@@ -93,6 +99,22 @@ function PrebookFlow({ hosts }: { hosts: Host[] }) {
       toast.show(friendlyMessage(e), 'warning');
     },
   });
+
+  if (result?.share) {
+    const share = result.share;
+    return (
+      <PassView
+        result={result}
+        notice={
+          <View style={styles.share}>
+            <Banner tone="success" text={t('prebook.ready', { name: result.visit.visitor.name, channel: t(channelLabel[share.channel]) })} testID="prebook-ready" />
+            <Button label={t(share.channel === 'whatsapp' ? 'share.whatsapp' : 'share.sms')} icon="share" onPress={() => void sendShare(share)} testID="prebook-share" />
+          </View>
+        }
+        onDone={() => router.replace({ pathname: '/pass/[id]', params: { id: result.pass.id } })}
+      />
+    );
+  }
 
   if (result) {
     const fellBack = result.deliveredVia !== form.getValues('channel');
@@ -195,4 +217,5 @@ function PrebookFlow({ hosts }: { hosts: Host[] }) {
 const styles = StyleSheet.create({
   section: { gap: spacing.md, marginBottom: spacing.xxl },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  share: { gap: spacing.md },
 });

@@ -2246,11 +2246,25 @@ components:
     InviteResponse:
       type: object
       unevaluatedProperties: false
-      required: [visit, pass, deliveredVia]
+      required: [visit, pass, deliveredVia, share]
       properties:
         visit: { $ref: '#/components/schemas/Visit' }
         pass: { $ref: '#/components/schemas/Pass' }
         deliveredVia: { $ref: '#/components/schemas/InviteChannel' }
+        share: { oneOf: [{ $ref: '#/components/schemas/ShareMessage' }, { type: 'null' }] }
+    ShareMessage:
+      description: >-
+        A WhatsApp or SMS invite for the caller's own phone to send (the server is set to PHONE_MESSAGES=device,
+        so it did not send it). The app opens WhatsApp or the SMS app with it filled in. The text holds the
+        one-time code: show it only to the person who asked, never store or log it. Null for email, and for
+        every channel when the server sends WhatsApp and SMS itself.
+      type: object
+      unevaluatedProperties: false
+      required: [channel, phone, text]
+      properties:
+        channel: { type: string, enum: [whatsapp, sms] }
+        phone: { type: string, description: 'International form without spaces, e.g. +923001234567' }
+        text: { type: string }
     RevokePassInput:
       type: object
       required: [reason]
@@ -2264,10 +2278,11 @@ components:
     ResendPassResponse:
       type: object
       unevaluatedProperties: false
-      required: [pass, deliveredVia]
+      required: [pass, deliveredVia, share]
       properties:
         pass: { $ref: '#/components/schemas/PassDetail' }
         deliveredVia: { $ref: '#/components/schemas/InviteChannel' }
+        share: { oneOf: [{ $ref: '#/components/schemas/ShareMessage' }, { type: 'null' }] }
     ScanInput:
       type: object
       required: [token, siteId]

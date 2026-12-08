@@ -36,7 +36,9 @@ it('checks the form, then sends an invite and lists the visitor as upcoming', as
   await user.selectOptions(screen.getByLabelText('Send the pass by'), 'sms');
   await user.click(screen.getByRole('button', { name: 'Send invite' }));
 
-  expect(await screen.findByText(/Invite sent to Zara Iqbal\. Pass .+ went by SMS\./)).toBeInTheDocument();
+  // SMS is sent by the person at the desk: a link opens it with the number and the code filled in.
+  expect(await screen.findByText(/Pass .+ is ready for Zara Iqbal\. Send it on SMS/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Send by SMS' }).getAttribute('href')).toMatch(/^sms:\+923005556677\?body=Your%20visitor%20pass%20.+code%20\d{6}\.$/);
   expect(screen.getByLabelText('Full name')).toHaveValue('');
   const upcoming = screen.getByRole('heading', { name: 'Upcoming visitors' }).closest('section')!;
   expect(await within(upcoming).findByText('Zara Iqbal')).toBeInTheDocument();
@@ -57,7 +59,9 @@ it('imports a CSV, shows the bad rows, and sends only the good ones', async () =
   await user.click(screen.getByRole('button', { name: 'Send 2 invites' }));
 
   expect(await screen.findByText('2 sent, 0 failed.')).toBeInTheDocument();
-  expect(screen.getAllByText(/^Sent, pass /)).toHaveLength(2);
+  expect(screen.getAllByText(/^Pass .+ ready$/)).toHaveLength(2);
+  expect(screen.getByRole('link', { name: 'Send by SMS' })).toHaveAttribute('href', expect.stringMatching(/^sms:\+923001112233\?body=/));
+  expect(screen.getByRole('link', { name: 'Send on WhatsApp' })).toHaveAttribute('href', expect.stringMatching(/^https:\/\/wa\.me\/923004445566\?text=/));
   expect(screen.queryByRole('button', { name: /Send \d+ invites?/ })).not.toBeInTheDocument();
   const visits = await session.api.visits.list({ status: 'expected', q: 'imran khan' });
   expect(visits.items[0]).toMatchObject({ hostName: 'Hamza Ali', purpose: 'Delivery' });

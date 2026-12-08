@@ -11,6 +11,7 @@ import { t } from '~/i18n';
 
 import { CHANNELS, checkInvite, type InviteDraft, type InviteProblem } from './invite-rules';
 import { useHosts, useSendInvite } from './queries';
+import { ShareLink } from './share-link';
 
 /** A datetime-local value for the next half hour. */
 function nextSlot(now = new Date()): string {
@@ -111,8 +112,17 @@ function SentNote({ sent, asked }: { sent: InviteResponse; asked: InviteChannel 
   const channel = t(`invites.channel.${sent.deliveredVia}`);
   return (
     <div role="status" className="mb-3 rounded-[14px] bg-success-soft px-4 py-3 text-sm font-semibold text-success">
-      <p>{t('invites.sent', { name: sent.visit.visitor.name, pass: sent.pass.number, channel })}</p>
-      {sent.deliveredVia !== asked && <p className="mt-1 text-warning">{t('invites.fellBack', { channel })}</p>}
+      {sent.share ? (
+        <>
+          <p>{t('invites.ready', { name: sent.visit.visitor.name, pass: sent.pass.number, channel })}</p>
+          <ShareLink share={sent.share} />
+        </>
+      ) : (
+        <>
+          <p>{t('invites.sent', { name: sent.visit.visitor.name, pass: sent.pass.number, channel })}</p>
+          {sent.deliveredVia !== asked && <p className="mt-1 text-warning">{t('invites.fellBack', { channel })}</p>}
+        </>
+      )}
     </div>
   );
 }

@@ -153,6 +153,12 @@ To send real messages locally, put the keys in a git-ignored `.env` next to `doc
 production a channel without its keys is still printed, so each provider can go live on its own.
 Apply with `docker compose up -d api worker`.
 
+WhatsApp and SMS invites need no provider by default: with `PHONE_MESSAGES=device` (the Compose
+default) the invite and resend answers carry the message (`share`), and the app opens WhatsApp or the
+SMS app on the staff member's phone with it filled in; the web console shows a link that does the
+same. Set `PHONE_MESSAGES=provider` (the default outside Compose) to have the worker send them
+through Twilio; production then needs the Twilio keys. Email always goes through `MAIL_TRANSPORT`.
+
 ## Point the mobile app at this API
 
 The app reads `EXPO_PUBLIC_API_URL` when Metro starts. Development builds allow `http://`;

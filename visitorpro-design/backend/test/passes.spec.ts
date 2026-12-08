@@ -326,3 +326,40 @@ describe('isolation between organizations', () => {
     expect(still.rows[0].status).toBe('active');
   });
 });
+
+describe('PHONE_MESSAGES=device (the staff member\'s phone sends WhatsApp and SMS)', () => {
+  let d: TestApp;
+  beforeAll(async () => {
+    d = await startApp({ PHONE_MESSAGES: 'device' });
+  });
+  afterAll(() => d.close());
+
+  it('answers with the message instead of queuing it; email still goes out', async () => {
+    const o = await freshOrg(d);
+    const who = as(o, 'admin');
+    const to = '+92 300 7654321';
+    const base = { name: 'Device Guest', phone: to, purpose: 'Meeting', expectedAt: inHours(1) };
+
+    const wa = await d.call('POST', '/invites', { ...who, body: { ...base, channel: 'whatsapp' } });
+    expect(wa.status).toBe(201);
+    expect(wa.body.deliveredVia).toBe('whatsapp');
+    expect(wa.body.share).toEqual({ channel: 'whatsapp', phone: '+923007654321', text: `Your visitor pass ${wa.body.pass.number} for ${wa.body.share.text.split(" for ")[1]!.split(". Show")[0]}. Show the QR code at the gate, or give the code ${/code (\d{6})/.exec(wa.body.share.text)![1]}.` });
+    // No WhatsApp-to-SMS guess on a number ending 0000: the phone decides how it goes.
+    const zero = await d.call('POST', '/invites', { ...who, body: { ...base, phone: '+92 300 1230000', channel: 'whatsapp' } });
+    expect([zero.body.deliveredVia, zero.body.share.channel]).toEqual(['whatsapp', 'whatsapp']);
+
+    const mail = await d.call('POST', '/invites', { ...who, body: { ...base, email: 'device-guest@example.com', channel: 'email' } });
+    expect(mail.body.share).toBeNull();
+    await d.drain();
+    expect(d.messages().some((m) => m.to === 'device-guest@example.com')).toBe(true);
+    expect(d.messages().some((m) => m.to.replace(/\s/g, '') === '+923007654321')).toBe(false);
+    const queued = await sqlAs('owner', (c) => c.query("select 1 from outbox where org_id = $1 and kind = 'message' and channel <> 'email'", [o.orgId]));
+    expect(queued.rows).toEqual([]);
+
+    // A resend by SMS: a new code in the answer, and the pass records SMS.
+    const re = await d.call('POST', `/passes/${wa.body.pass.id}/resend`, { ...who, body: { channel: 'sms' } });
+    expect(re.status).toBe(200);
+    expect(re.body).toMatchObject({ deliveredVia: 'sms', pass: { deliveredVia: 'sms' }, share: { channel: 'sms', phone: '+923007654321' } });
+    expect(/code (\d{6})/.exec(re.body.share.text)![1]).not.toBe(/code (\d{6})/.exec(wa.body.share.text)![1]);
+  });
+});

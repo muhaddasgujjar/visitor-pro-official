@@ -1,4 +1,5 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Linking } from 'react-native';
 
 import { db } from '@/mocks/db';
 
@@ -13,6 +14,12 @@ async function fillVisitor(phone = '+92 321 5556667') {
   await fireEvent.press(screen.getByRole('button', { name: '10:00' }));
 }
 
+let openURL: jest.SpyInstance<Promise<void>, [url: string]>;
+beforeEach(() => {
+  openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+});
+afterEach(() => openURL.mockRestore());
+
 describe('pre-register a visitor', () => {
   it('books tomorrow at 10:00 by WhatsApp and shows the issued pass', async () => {
     await signedInDevice('hamza.ali');
@@ -21,8 +28,16 @@ describe('pre-register a visitor', () => {
     await fillVisitor();
     await fireEvent.press(screen.getByTestId('prebook-send'));
 
-    expect(await screen.findByTestId('prebook-sent')).toHaveTextContent('Invite sent to Nadia Iqbal by WhatsApp.');
+    // WhatsApp is sent from this phone: it opens with the visitor's number and the code filled in.
+    expect(await screen.findByTestId('prebook-ready')).toHaveTextContent('Pass ready. Send it to Nadia Iqbal on WhatsApp: the message is filled in, just tap Send.');
+    await waitFor(() => expect(openURL).toHaveBeenCalledTimes(1));
+    const url = new URL(openURL.mock.calls[0]![0]);
+    expect(`${url.origin}${url.pathname}`).toBe('https://wa.me/923215556667');
+    expect(url.searchParams.get('text')).toMatch(/^Your visitor pass VP-\d+ for .+ give the code \d{6}\.$/);
     expect(screen.getByTestId('pass-qr')).toBeOnTheScreen();
+    // Back from WhatsApp without sending: the button opens it again.
+    await fireEvent.press(screen.getByTestId('prebook-share'));
+    expect(openURL).toHaveBeenCalledTimes(2);
     const visit = db.current.visits.find((v) => v.visitor.name === 'Nadia Iqbal')!;
     const at = new Date(visit.expectedAt!);
     const tomorrow = new Date();
@@ -35,12 +50,16 @@ describe('pre-register a visitor', () => {
     expect(await screen.findByText('WhatsApp')).toBeOnTheScreen();
   });
 
-  it('says so when WhatsApp failed and the invite went by SMS', async () => {
+  it('opens the SMS app with the message for the SMS channel, and says so when it cannot', async () => {
+    openURL.mockRejectedValueOnce(new Error('no SMS app'));
     await signedInDevice('hamza.ali');
     await startApp('/prebook');
-    await fillVisitor('+92 321 5550000');
+    await fillVisitor('0321 5556667');
+    await fireEvent.press(screen.getByRole('button', { name: 'SMS' }));
     await fireEvent.press(screen.getByTestId('prebook-send'));
-    expect(await screen.findByTestId('prebook-sent')).toHaveTextContent('WhatsApp could not be delivered, so the invite was sent by SMS.');
+    expect(await screen.findByTestId('prebook-ready')).toHaveTextContent(/on SMS:/);
+    expect(await screen.findByText('Could not open SMS. Check it is installed, then try again.')).toBeOnTheScreen();
+    expect(openURL.mock.calls[0]![0]).toMatch(/^sms:\+923215556667[?&]body=Your%20visitor%20pass/);
   });
 
   it('needs an email address for the email channel', async () => {
@@ -63,7 +82,7 @@ describe('pre-register a visitor', () => {
     expect(await screen.findByText('Pick who they are visiting.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Maryam Noor' }));
     await fireEvent.press(screen.getByTestId('prebook-send'));
-    expect(await screen.findByTestId('prebook-sent')).toBeOnTheScreen();
+    expect(await screen.findByTestId('prebook-ready')).toBeOnTheScreen();
     expect(db.current.visits.find((v) => v.visitor.name === 'Nadia Iqbal')?.hostName).toBe('Maryam Noor');
   });
 

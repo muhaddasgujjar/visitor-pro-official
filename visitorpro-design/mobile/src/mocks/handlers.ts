@@ -583,6 +583,11 @@ function newPass(orgId: string, visit: DbVisit, validFrom: string): DbPass {
 
 // ---------- handlers ----------
 
+/** Like the server with PHONE_MESSAGES=device: WhatsApp and SMS invites come back for the phone to send. */
+function shareFor(channel: S.InviteChannel, phone: string, text: string): S.ShareMessage | null {
+  return channel === 'email' ? null : { channel, phone: phone.replace(/\s/g, ''), text };
+}
+
 export const handlers = [
   // ----- Auth -----
   http.post(url('/auth/signup'), async ({ request }) =>
@@ -1144,7 +1149,8 @@ export const handlers = [
     dbPass.deliveredVia = deliveredVia;
     const pass = publicPass(dbPass);
     audit(org.id, user, 'pass.issue', 'passes', 'pass', pass.id, `${firstName(user.name)} issued pass ${pass.number} to ${visit.visitor.name}`);
-    return json({ visit: publicVisit(visit), pass, deliveredVia } satisfies S.InviteResponse, 201);
+    const share = shareFor(deliveredVia, phone, `Your visitor pass ${pass.number} for ${org.name}. Show the QR code at the gate, or give the code ${dbPass.oneTimeCode}.`);
+    return json({ visit: publicVisit(visit), pass, deliveredVia, share } satisfies S.InviteResponse, 201);
   })),
 
   // ----- Passes -----
@@ -1228,7 +1234,8 @@ export const handlers = [
     p.deliveredVia = deliveredVia;
     db.current.messages.push({ to: deliveredVia === 'email' ? v.email! : v.visitor.phone, channel: deliveredVia, text: `Your pass ${p.number} for ${org.name}, code ${p.oneTimeCode}.`, at: nowIso() });
     audit(org.id, user, 'pass.resend', 'passes', 'pass', p.id, `${firstName(user.name)} resent pass ${p.number} to ${v.visitor.name} by ${CHANNEL_NAME[deliveredVia]}`);
-    return json({ pass: passDetail(org.id, p), deliveredVia } satisfies S.ResendPassResponse);
+    const share = shareFor(deliveredVia, v.visitor.phone, `Your visitor pass ${p.number} for ${org.name}. Show the QR code at the gate, or give the code ${p.oneTimeCode}.`);
+    return json({ pass: passDetail(org.id, p), deliveredVia, share } satisfies S.ResendPassResponse);
   })),
 
   http.post(url('/passes/scan'), orgRoute({ action: 'visit.checkInOut' }, (ctx) => {

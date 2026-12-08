@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ChangeEvent } from 'react';
 
 import { friendlyMessage } from '@/api/errors';
+import type { ShareMessage } from '@/api/schema';
 
 import { useSession, useSessionApi } from '~/components/providers';
 import { Button, Card, cx } from '~/components/ui';
@@ -15,11 +16,12 @@ import { dateTime } from '~/lib/format';
 import { useDefaultHost } from './invite-form';
 import { BULK_COLUMNS, BULK_MAX, parseBulk, runPool, type BulkRow } from './invite-rules';
 import { useHosts } from './queries';
+import { ShareLink } from './share-link';
 
 /** How many invites go out at once. */
 const PARALLEL = 3;
 
-type Outcome = { ok: true; pass: string } | { ok: false; message: string };
+type Outcome = { ok: true; pass: string; share: ShareMessage | null } | { ok: false; message: string };
 type Loaded = { rows: BulkRow[]; keys: string[] };
 
 function template(): string {
@@ -71,7 +73,7 @@ export function BulkImport() {
         const i = todo[n]!.i;
         setOutcomes((o) => ({
           ...o,
-          [i]: res.status === 'fulfilled' ? { ok: true, pass: res.value.pass.number } : { ok: false, message: friendlyMessage(res.reason) },
+          [i]: res.status === 'fulfilled' ? { ok: true, pass: res.value.pass.number, share: res.value.share } : { ok: false, message: friendlyMessage(res.reason) },
         }));
       },
     );
@@ -153,7 +155,14 @@ export function BulkImport() {
                           ? r.problems.map((p) => t(p.message, p.params)).join(' ')
                           : out
                             ? out.ok
-                              ? t('bulk.sentPass', { pass: out.pass })
+                              ? out.share
+                                ? (
+                                    <span className="flex flex-col gap-0.5">
+                                      <span>{t('bulk.readyPass', { pass: out.pass })}</span>
+                                      <ShareLink share={out.share} compact />
+                                    </span>
+                                  )
+                                : t('bulk.sentPass', { pass: out.pass })
                               : out.message
                             : t('bulk.ready')}
                       </td>
