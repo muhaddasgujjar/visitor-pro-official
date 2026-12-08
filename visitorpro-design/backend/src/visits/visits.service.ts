@@ -446,9 +446,8 @@ export class VisitsService {
    * A photo key on a visit must be an upload this API signed, for this organization and purpose, not
    * used before, and actually uploaded.
    */
-  private async claimUpload(tx: Tx, orgId: string, key: string | undefined, purpose: 'id_image' | 'visitor_photo') {
+  async claimUpload(tx: Tx, orgId: string, key: string | undefined, purpose: 'id_image' | 'visitor_photo' | 'equipment_entry' | 'equipment_return', field = purpose === 'id_image' ? 'idImageKey' : 'photoKey') {
     if (!key) return;
-    const field = purpose === 'id_image' ? 'idImageKey' : 'photoKey';
     const { rows } = await tx.execute(sql`
       update uploads set used_at = now()
       where org_id = ${orgId} and key = ${key} and purpose = ${purpose} and used_at is null

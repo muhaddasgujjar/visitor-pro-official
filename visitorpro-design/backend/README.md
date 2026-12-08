@@ -21,6 +21,10 @@ Built so far:
   hash, shown masked), emergency roll call (start, mark safe with offline marks, alert security, end
   with a summary). Pushes use `MAIL_TRANSPORT` until the Expo push worker in B7. The seed adds the
   mock's three pending requests and two alerts.
+- **B5:** vehicle and equipment passes (numbered, signed QR, driver CNIC encrypted with an audited
+  reveal, entry and return photos per policy, partial returns, mismatch closes as Issue and alerts
+  admins once, re-open with a reason). The seed adds the mock's three equipment passes and the eight
+  organization-type playbooks from `db/playbooks.json`.
 
 Later routes answer 404 `not_found` until their milestone (see `x-milestone` in the spec).
 

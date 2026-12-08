@@ -2330,6 +2330,7 @@ components:
     EquipmentDirection: { type: string, enum: [in, out] }
     EquipmentItem:
       type: object
+      unevaluatedProperties: false
       required: [id, name, qtyExpected, qtyReturned]
       properties:
         id: { type: string }
@@ -2338,6 +2339,7 @@ components:
         qtyReturned: { type: [integer, 'null'] }
     EquipmentReturn:
       type: object
+      unevaluatedProperties: false
       required: [at, byName, driverName, counts, vehicleChecks, photoKey, note, partial, syncedAt]
       properties:
         at: { $ref: '#/components/schemas/DateTime' }
@@ -2356,6 +2358,7 @@ components:
         syncedAt: { $ref: '#/components/schemas/NullableDateTime' }
     EquipmentPass:
       type: object
+      unevaluatedProperties: false
       required: [id, orgId, visitId, visitName, number, qrToken, driverName, driverIdMasked, phone, plate, vehicleType, people, helper, purpose, scenario, direction, status, items, entryPhotoKeys, returnPhotoKey, note, createdAt, createdByName, closedAt, returns, endOfDayFlaggedAt, syncedAt]
       properties:
         id: { type: string }
@@ -2387,12 +2390,14 @@ components:
         syncedAt: { $ref: '#/components/schemas/NullableDateTime' }
     EquipmentPage:
       type: object
+      unevaluatedProperties: false
       required: [items, nextCursor]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/EquipmentPass' } }
         nextCursor: { type: [string, 'null'] }
     EquipmentCounts:
       type: object
+      unevaluatedProperties: false
       required: [out, verified, issues]
       properties:
         out: { type: integer }

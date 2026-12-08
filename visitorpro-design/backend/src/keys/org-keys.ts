@@ -43,6 +43,8 @@ export function maskIdNumber(value: string): string {
 }
 
 export type QrPayload = { org: string; pass: string; site: string; nbf: number; exp: number };
+/** An equipment pass's QR (shown on the pass; the gate finds it by number, it does not expire). */
+export type EquipmentQrPayload = { org: string; equipment: string; iat: number };
 
 export class OrgKeys {
   private readonly wrapKey: Buffer;
@@ -77,7 +79,7 @@ export class OrgKeys {
   // ----- QR pass tokens -----
 
   /** base64url(header).base64url(payload).base64url(Ed25519 signature over the first two parts). */
-  async signQr(db: Executor, orgId: string, payload: QrPayload): Promise<{ token: string; kid: string }> {
+  async signQr(db: Executor, orgId: string, payload: QrPayload | EquipmentQrPayload): Promise<{ token: string; kid: string }> {
     const { kid, privateKey } = await this.currentSigningKey(db, orgId);
     const part = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url');
     const signingInput = `${part({ alg: 'EdDSA', kid })}.${part(payload)}`;

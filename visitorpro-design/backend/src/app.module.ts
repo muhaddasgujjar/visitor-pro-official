@@ -17,6 +17,7 @@ import { ErrorFilter } from './context/error.filter';
 import { IdempotencyService } from './context/idempotency.service';
 import { DbService } from './db/db.service';
 import { EmergencyController, EmergencyService } from './emergency/emergency.service';
+import { EquipmentController, EquipmentService } from './equipment/equipment.service';
 import { FilesController, FilesService } from './files/files.controller';
 import { StorageService } from './files/storage.service';
 import { HealthController } from './health/health.controller';
@@ -42,7 +43,8 @@ export class AppModule {
       module: AppModule,
       imports: [LoggerModule.forRoot(pinoParams(env.LOG_LEVEL))],
       controllers: [HealthController, AuthController, MeController, OrgsController, MembersController, SettingsController, VisitsController, FilesController, PassesController,
-        RequestsController, AlertsController, DevicesController, WatchlistController, EmergencyController],
+        RequestsController, AlertsController, DevicesController, WatchlistController, EmergencyController,
+        EquipmentController],
       providers: [
         { provide: ENV, useValue: env },
         DbService,
@@ -65,6 +67,7 @@ export class AppModule {
         RequestsService,
         WatchlistService,
         EmergencyService,
+        EquipmentService,
         { provide: APP_INTERCEPTOR, useClass: ApiInterceptor },
         { provide: APP_FILTER, useClass: ErrorFilter },
       ],

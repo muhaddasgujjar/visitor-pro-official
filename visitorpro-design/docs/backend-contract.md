@@ -172,10 +172,30 @@ B2 already issues the walk-in pass with a signed token (below); the pass routes 
   call is everyone on site now. The newest mark by the phone's `at` wins; a mark for an ended emergency
   is 409 `emergency_ended`. "Security alerted" is for roles with `emergency.start`.
 
+## 10b. Vehicle and equipment passes (B5)
+
+- **Numbers** are `EQ-1001`, `EQ-1002`, … per organization. The plate is stored normalized (`lea 5521`
+  becomes `LEA-5521`), and search finds it typed either way, as well as by driver or number.
+- **The driver's CNIC** is protected like a visitor's ID (section 9): only the masked form is returned,
+  and `reveal-id` is audited. Staff may reveal only on passes they issued or for their own visitors.
+- **The QR** is an Ed25519 token `{org, equipment, iat}` signed with the organization's key. The gate
+  finds the pass by number; the token does not expire.
+- **Photos** follow the organization's photo policy: `required` needs two entry photos and one return
+  photo (400 `equipment_photo_required`); `off` drops any keys sent. Each key must be a fresh upload of
+  the organization, used once.
+- **Return check**: every item still out is counted, and all three vehicle checks are answered. A partial
+  return keeps the pass out, and is allowed only when nothing extra came back and every check passed. Any
+  difference or failed check closes the pass as `issue`, and a note is required (400 `note_required`). It
+  also alerts roles with `equipment.reopen`, once per pass. The pass is locked while it is checked.
+  Re-opening needs a reason; the next check counts only what is still out, and the history stays.
+- **Playbooks**: the `playbooks` table holds the eight organization types from `backend/db/playbooks.json`
+  (a copy of the app's `PLAYBOOKS`, kept equal by a test). It is read-only for the API, and there is no
+  route yet. The end-of-day sweep of passes still out is a B7 job.
+
 ## 11. Audit
 
 Sensitive actions write an `audit_log` row in the same transaction: `id.view` (type `id_access`),
-`pass.*` (`passes`), `member.*`, `org.*`, `settings.*`, `watchlist.*`, `request.*` (`admin`). Summaries
+`pass.*` and `equipment.*` (`passes`), `member.*`, `org.*`, `settings.*`, `watchlist.*`, `request.*` (`admin`). Summaries
 never hold a full ID number.
 
 ## 12. Logs

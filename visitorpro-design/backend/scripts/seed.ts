@@ -4,6 +4,8 @@
  * account: visitorpro. All people are fictional. Runs as the owner role; safe to run again.
  */
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool, type PoolClient } from 'pg';
@@ -46,6 +48,12 @@ export const SEED = {
     farhan: 'c5000000-0000-4000-8000-000000000001',
     nadia: 'c5000000-0000-4000-8000-000000000002',
     tariq: 'c5000000-0000-4000-8000-000000000003',
+  },
+  /** Equipment passes of Crescent Tech Park, as in the mock (B5). EQ-1042 is still out with Usman's visit. */
+  equipment: {
+    eq1042: 'c6000000-0000-4000-8000-000000000001',
+    eq1039: 'c6000000-0000-4000-8000-000000000002',
+    eq1040: 'c6000000-0000-4000-8000-000000000003',
   },
 } as const;
 
@@ -131,6 +139,8 @@ export async function seed(ownerUrl: string): Promise<void> {
     await seedVisits(client, keys);
     await seedPassCodes(client, keys);
     await seedRequestsAndAlerts(client);
+    await seedEquipment(client, keys);
+    await seedPlaybooks(client);
     await client.query('commit');
   } catch (e) {
     await client.query('rollback');
@@ -272,6 +282,72 @@ async function seedRequestsAndAlerts(client: PoolClient): Promise<void> {
        ($1, 'request', 'requests', null, '3 visitor requests', 'Waiting for approval.', 'request.decide', now() - interval '2 hours')`,
     [org, SEED.visits.bilal],
   );
+}
+
+type SeedItem = [name: string, expected: number, returned: number | null];
+type SeedEquipmentPass = {
+  id: string; visit: string | null; number: string; driver: string; cnic: string; phone: string; plate: string; vehicle: string;
+  people: number; helper: string | null; purpose: string; scenario: string | null; direction: 'in' | 'out';
+  status: 'out_on_site' | 'verified' | 'issue'; items: SeedItem[]; createdHours: number; createdBy: keyof typeof users;
+  closedHours?: number; note?: string;
+};
+
+/** Crescent's equipment passes (B5), as in the mock. Only when it has none, so it also fills older databases. */
+async function seedEquipment(client: PoolClient, keys: OrgKeys): Promise<void> {
+  const org = orgs.crescent;
+  const existing = await client.query('select 1 from equipment_passes where org_id = $1 limit 1', [org]);
+  if (existing.rowCount) return;
+  const db = drizzle(client) as unknown as Executor;
+  const passes: SeedEquipmentPass[] = [
+    { id: SEED.equipment.eq1042, visit: SEED.visits.usman, number: 'EQ-1042', driver: 'Asif Khan', cnic: '35202-5566778-1', phone: '+92 321 5550101', plate: 'LHR-6620', vehicle: 'Truck', people: 3, helper: 'Naveed', purpose: 'Event setup', scenario: 'ev_office', direction: 'in', status: 'out_on_site', items: [['Speakers', 4, null], ['Cables', 20, null]], createdHours: -2, createdBy: 'imran' },
+    { id: SEED.equipment.eq1039, visit: null, number: 'EQ-1039', driver: 'Rashid Mehmood', cnic: '42101-3344556-7', phone: '+92 333 5550202', plate: 'LEA-5521', vehicle: 'Van', people: 2, helper: null, purpose: 'Vendor delivery', scenario: null, direction: 'in', status: 'verified', items: [['Water dispensers', 6, 6]], createdHours: -26, createdBy: 'imran', closedHours: -23 },
+    { id: SEED.equipment.eq1040, visit: null, number: 'EQ-1040', driver: 'Zeeshan Ali', cnic: '61101-2233445-9', phone: '+92 300 5550303', plate: 'ICT-2210', vehicle: 'Pickup', people: 2, helper: 'Bilawal', purpose: 'Maintenance', scenario: null, direction: 'out', status: 'issue', items: [['Projector', 1, 1], ['Extension cords', 5, 3]], createdHours: -30, createdBy: 'hamza', closedHours: -25, note: '2 extension cords left at the hall' },
+  ];
+  const hours = (h: number) => new Date(Date.now() + h * 3_600_000);
+  for (const p of passes) {
+    const id = await keys.protectId(db, org, p.cnic);
+    const { token } = await keys.signQr(db, org, { org, equipment: p.id, iat: Math.floor(hours(p.createdHours).getTime() / 1000) });
+    const closed = p.closedHours === undefined ? null : hours(p.closedHours);
+    await client.query(
+      `insert into equipment_passes (id, org_id, visit_id, number, qr_token, driver_name, driver_id_cipher, driver_id_hash, driver_id_masked, phone, plate,
+                                     vehicle_type, people, helper, purpose, scenario, direction, status, note, created_by, created_at, closed_at, mismatch_alerted_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`,
+      [p.id, org, p.visit, p.number, token, p.driver, id.cipher, id.hash, id.masked, p.phone, p.plate, p.vehicle, p.people, p.helper, p.purpose, p.scenario,
+       p.direction, p.status, p.note ?? null, users[p.createdBy], hours(p.createdHours), closed, p.status === 'issue' ? closed : null],
+    );
+    const counts: { itemId: string; qty: number }[] = [];
+    for (const [position, [name, expected, returned]] of p.items.entries()) {
+      const itemId = randomUUID();
+      counts.push({ itemId, qty: returned ?? 0 });
+      await client.query(
+        'insert into equipment_items (id, org_id, pass_id, name, qty_expected, qty_returned, position) values ($1, $2, $3, $4, $5, $6, $7)',
+        [itemId, org, p.id, name, expected, returned, position],
+      );
+    }
+    if (closed) {
+      await client.query(
+        `insert into equipment_returns (org_id, pass_id, at, by_user, counts, vehicle_checks, note, partial) values ($1, $2, $3, $4, $5, '{true,true,true}', $6, false)`,
+        [org, p.id, closed, users.imran, JSON.stringify(counts), p.note ?? null],
+      );
+    }
+  }
+  await client.query(`insert into org_counters (org_id, name, value) values ($1, 'equipment', 1042) on conflict do nothing`, [org]);
+}
+
+/**
+ * The eight organization-type playbooks (PRD section 6), from db/playbooks.json: a copy of the app's
+ * PLAYBOOKS (mobile src/features/playbooks/data.ts), which test/playbooks.spec.ts keeps equal. The
+ * table is shared and read-only for the API; changes come by this seed.
+ */
+async function seedPlaybooks(client: PoolClient): Promise<void> {
+  const playbooks = JSON.parse(readFileSync(resolve(__dirname, '../db/playbooks.json'), 'utf8')) as Record<string, { type: string; scenarios: unknown[] }>;
+  for (const { type, scenarios, ...rules } of Object.values(playbooks)) {
+    await client.query(
+      `insert into playbooks (type, scenarios, rules) values ($1, $2, $3)
+       on conflict (type) do update set scenarios = excluded.scenarios, rules = excluded.rules, updated_at = now()`,
+      [type, JSON.stringify(scenarios), JSON.stringify(rules)],
+    );
+  }
 }
 
 if (require.main === module) {
