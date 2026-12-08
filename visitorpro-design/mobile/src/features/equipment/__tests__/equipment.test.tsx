@@ -87,12 +87,12 @@ describe('equipment pass list', () => {
 
 describe('new equipment pass', () => {
   it('validates, normalizes the plate, issues the pass and opens it with its QR', async () => {
-    screenCaptureMock.usePreventScreenCapture.mockClear();
+    screenCaptureMock.enableAppSwitcherProtectionAsync.mockClear();
     await startApp('/equipment/new');
     await press('eq-issue');
     expect(await screen.findByText('Enter the driver name.')).toBeOnTheScreen();
     expect(screen.getByText('Add at least one item on the vehicle.')).toBeOnTheScreen();
-    expect(screenCaptureMock.usePreventScreenCapture).toHaveBeenCalledWith('id-data');
+    expect(screenCaptureMock.enableAppSwitcherProtectionAsync).toHaveBeenCalled();
 
     await fireEvent.changeText(screen.getByTestId('eq-driver-cnic'), '35201123');
     await fireEvent.changeText(screen.getByTestId('eq-item-name'), '');

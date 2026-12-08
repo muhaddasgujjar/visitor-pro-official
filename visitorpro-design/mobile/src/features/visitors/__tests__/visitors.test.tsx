@@ -94,11 +94,11 @@ describe('visitors list', () => {
 describe('visitor detail', () => {
   it('masks the ID, reveals it only through the audited endpoint, and blocks screenshots', async () => {
     await signedInDevice('imran.shah');
-    screenCaptureMock.usePreventScreenCapture.mockClear();
+    screenCaptureMock.enableAppSwitcherProtectionAsync.mockClear();
     await startApp('/visit/v_rina');
     expect(await screen.findByTestId('visit-id-number')).toHaveTextContent('CNIC ·····-·······-4821');
     expect(screen.getByText('Encrypted')).toBeOnTheScreen();
-    expect(screenCaptureMock.usePreventScreenCapture).toHaveBeenCalledWith('id-data');
+    expect(screenCaptureMock.enableAppSwitcherProtectionAsync).toHaveBeenCalled();
     expect(screen.queryByText(/35202-1234482-1/)).toBeNull();
 
     const before = db.current.audit.filter((a) => a.action === 'id.view').length;

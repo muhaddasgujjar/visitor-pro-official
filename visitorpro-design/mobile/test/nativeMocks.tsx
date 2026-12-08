@@ -35,6 +35,8 @@ export const expoCameraMock = {
 /** Screen capture: tests read these to check rule 2. */
 export const screenCaptureMock = {
   usePreventScreenCapture: jest.fn(),
+  preventScreenCaptureAsync: jest.fn(async (_key?: string) => undefined),
+  allowScreenCaptureAsync: jest.fn(async (_key?: string) => undefined),
   enableAppSwitcherProtectionAsync: jest.fn(async () => undefined),
   disableAppSwitcherProtectionAsync: jest.fn(async () => undefined),
 };
