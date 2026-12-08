@@ -2000,9 +2000,8 @@ components:
     InviteChannel: { type: string, enum: [whatsapp, sms, email] }
     PassStatus: { type: string, enum: [active, used, expired, revoked] }
     PassStatusFilter: { type: string, enum: [all, active, used, expired, revoked] }
-    Pass:
+    PassFields:
       type: object
-      unevaluatedProperties: false
       required: [id, orgId, visitId, number, qrToken, siteId, validFrom, validTo, status]
       properties:
         id: { type: string }
@@ -2014,9 +2013,12 @@ components:
         validFrom: { $ref: '#/components/schemas/DateTime' }
         validTo: { $ref: '#/components/schemas/DateTime' }
         status: { $ref: '#/components/schemas/PassStatus' }
-    PassListItem:
+    Pass:
+      allOf: [{ $ref: '#/components/schemas/PassFields' }]
+      unevaluatedProperties: false
+    PassListFields:
       allOf:
-        - { $ref: '#/components/schemas/Pass' }
+        - { $ref: '#/components/schemas/PassFields' }
         - type: object
           required: [visitorName, company, hostName, visitStatus]
           properties:
@@ -2024,14 +2026,19 @@ components:
             company: { type: [string, 'null'] }
             hostName: { type: [string, 'null'] }
             visitStatus: { $ref: '#/components/schemas/VisitStatus' }
+    PassListItem:
+      allOf: [{ $ref: '#/components/schemas/PassListFields' }]
+      unevaluatedProperties: false
     PassPage:
       type: object
+      unevaluatedProperties: false
       required: [items, nextCursor]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/PassListItem' } }
         nextCursor: { type: [string, 'null'] }
     PassCounts:
       type: object
+      unevaluatedProperties: false
       required: [all, active, used, expired, revoked]
       properties:
         all: { type: integer }
@@ -2040,8 +2047,9 @@ components:
         expired: { type: integer }
         revoked: { type: integer }
     PassDetail:
+      unevaluatedProperties: false
       allOf:
-        - { $ref: '#/components/schemas/PassListItem' }
+        - { $ref: '#/components/schemas/PassListFields' }
         - type: object
           required: [siteName, purpose, deliveredVia, issuedById, resendChannels, revokedReason, revokedByName]
           properties:
@@ -2066,6 +2074,7 @@ components:
         hostId: { type: string }
     InviteResponse:
       type: object
+      unevaluatedProperties: false
       required: [visit, pass, deliveredVia]
       properties:
         visit: { $ref: '#/components/schemas/Visit' }
@@ -2083,6 +2092,7 @@ components:
         channel: { $ref: '#/components/schemas/InviteChannel' }
     ResendPassResponse:
       type: object
+      unevaluatedProperties: false
       required: [pass, deliveredVia]
       properties:
         pass: { $ref: '#/components/schemas/PassDetail' }
@@ -2101,6 +2111,7 @@ components:
         siteId: { type: [string, 'null'] }
     ScanResult:
       type: object
+      unevaluatedProperties: false
       required: [result, pass, visit, action, blockedBy]
       properties:
         result: { type: string, enum: [valid, expired, not_yet_valid, wrong_site, blocked, not_found, used] }
@@ -2110,6 +2121,7 @@ components:
         blockedBy: { type: [string, 'null'], enum: [revoked, watchlist, null] }
     GatePass:
       type: object
+      unevaluatedProperties: false
       required: [id, visitId, number, tokenHash, siteId, validFrom, validTo, status, visitStatus, visitorName, company, hostName, blocked]
       properties:
         id: { type: string }
@@ -2127,18 +2139,21 @@ components:
         blocked: { type: boolean }
     GateList:
       type: object
+      unevaluatedProperties: false
       required: [generatedAt, passes]
       properties:
         generatedAt: { $ref: '#/components/schemas/DateTime' }
         passes: { type: array, items: { $ref: '#/components/schemas/GatePass' } }
     PassKeys:
       type: object
+      unevaluatedProperties: false
       required: [keys]
       properties:
         keys:
           type: array
           items:
             type: object
+            unevaluatedProperties: false
             required: [kid, alg, publicKey, createdAt, retiredAt]
             properties:
               kid: { type: string }

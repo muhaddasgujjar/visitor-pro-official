@@ -12,7 +12,6 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { writeAudit } from '../common/audit';
-import { sha256Hex } from '../common/crypto';
 import { AppError, err } from '../common/errors';
 import { firstName, iso, pageWindow, parse, text, toPage, type Page } from '../common/http';
 import { can, grantFor, roles } from '../common/permissions';
@@ -20,6 +19,7 @@ import { ENV, type Env } from '../config/env';
 import { DbService, isUuid, type Tx } from '../db/db.service';
 import { StorageService } from '../files/storage.service';
 import { KeysService } from '../keys/keys.service';
+import { findPasses, issuePass, toPass, type Pass } from '../passes/passes.sql';
 import {
   filterWhere,
   findVisits,
@@ -36,8 +36,6 @@ import {
   visitQuery,
 } from './visits.sql';
 
-/** Pass validity for a walk-in: from check-in, ten hours (mock newPass). */
-const PASS_HOURS = 10;
 /** A local time from the phone counts if it is not more than a minute ahead of the server. */
 const CLOCK_SKEW_MS = 60_000;
 
@@ -91,18 +89,6 @@ const WATCH_REASONS: Record<string, string> = {
   failed_id: 'Failed ID check',
   safety: 'Safety incident',
   other: 'Other',
-};
-
-export type Pass = {
-  id: string;
-  orgId: string;
-  visitId: string;
-  number: string;
-  qrToken: string;
-  siteId: string;
-  validFrom: string;
-  validTo: string;
-  status: 'active' | 'used' | 'expired' | 'revoked';
 };
 
 type VisitEvent = { type: string; at: string; byName: string | null; syncedAt: string | null; gateName?: string | null };
@@ -218,7 +204,7 @@ export class VisitsService {
   async detail(visitId: string) {
     const { orgId, tx } = this.db.orgCtx();
     const v = await this.find(tx, orgId, visitId);
-    const passRow = v.pass ? await this.passById(tx, orgId, v.pass.id) : null;
+    const [passRow] = v.pass ? await findPasses(tx, orgId, sql`x.id = ${v.pass.id}`) : [];
     const names = await tx.execute(sql`
       select a.action, a.at, u.name from audit_log a join users u on u.id = a.actor_id
       where a.org_id = ${orgId} and a.target_type = 'visit' and a.target_id = ${v.id} and a.action in ('id.view', 'watchlist.override')`);
@@ -245,7 +231,7 @@ export class VisitsService {
     return {
       ...toVisit(v),
       timeline: events,
-      pass: passRow,
+      pass: passRow ? toPass(passRow) : null,
       photoKey: v.photoKey,
       idImageKey: v.idImageKey,
       openEquipment: open ? { id: open.id, number: open.number } : null,
@@ -315,7 +301,7 @@ export class VisitsService {
       values (${visitId}, ${orgId}, ${visitorId}, ${host?.id ?? null}, ${userId}, ${siteId}, ${b.purpose}, ${b.scenario || null},
               ${JSON.stringify(scenarioDetailsOf(b.scenarioDetails))}::jsonb, 'on_site',
               ${at}, ${localAt ? new Date() : null}, ${b.consent ? at : null}, ${b.consent ? b.consentVersion || null : null})`);
-    const pass = await this.issuePass(tx, orgId, visitId, siteId, at, userId);
+    const pass = await issuePass(tx, this.keys, { orgId, visitId, siteId, validFrom: at, userId });
 
     const actor = firstName(await this.userName(tx, userId));
     if (override) {
@@ -443,7 +429,7 @@ export class VisitsService {
   }
 
   /** The site asked for (must be this organization's), else the member's site, else the first site. */
-  private async siteFor(tx: Tx, orgId: string, requested: string | undefined, memberSite: string | null): Promise<string> {
+  async siteFor(tx: Tx, orgId: string, requested: string | undefined, memberSite: string | null): Promise<string> {
     if (requested) {
       if (!isUuid(requested)) throw err.validation('siteId is not a site of this organization');
       const { rows } = await tx.execute(sql`select id from sites where org_id = ${orgId} and id = ${requested}`);
@@ -478,42 +464,12 @@ export class VisitsService {
     if (!(await this.storage.exists(orgId, key))) throw err.validation(`${field} was not uploaded`);
   }
 
-  private async issuePass(tx: Tx, orgId: string, visitId: string, siteId: string, validFrom: Date, userId: string): Promise<Pass> {
-    const counter = await tx.execute(sql`
-      insert into org_counters (org_id, name, value) values (${orgId}, 'pass', 1)
-      on conflict (org_id, name) do update set value = org_counters.value + 1
-      returning value`);
-    const number = `VP-${String(counter.rows[0]!.value).padStart(4, '0')}`;
-    const id = randomUUID();
-    const validTo = new Date(validFrom.getTime() + PASS_HOURS * 3_600_000);
-    const { token, kid } = await this.keys.signQr(tx, orgId, {
-      org: orgId, pass: id, site: siteId, nbf: Math.floor(validFrom.getTime() / 1000), exp: Math.floor(validTo.getTime() / 1000),
-    });
-    await tx.execute(sql`
-      insert into passes (id, org_id, visit_id, number, qr_token, token_hash, kid, site_id, valid_from, valid_to, status, issued_by)
-      values (${id}, ${orgId}, ${visitId}, ${number}, ${token}, ${sha256Hex(token)}, ${kid}, ${siteId}, ${validFrom}, ${validTo}, 'active', ${userId})`);
-    return { id, orgId, visitId, number, qrToken: token, siteId, validFrom: validFrom.toISOString(), validTo: validTo.toISOString(), status: 'active' };
-  }
-
-  private async passById(tx: Tx, orgId: string, passId: string): Promise<Pass | null> {
-    const { rows } = await tx.execute(sql`
-      select id, org_id, visit_id, number, qr_token, site_id, valid_from, valid_to,
-             case when status = 'active' and valid_to < now() then 'expired' else status end as status
-      from passes where org_id = ${orgId} and id = ${passId}`);
-    const r = rows[0];
-    if (!r) return null;
-    return {
-      id: String(r.id), orgId: String(r.org_id), visitId: String(r.visit_id), number: String(r.number), qrToken: String(r.qr_token),
-      siteId: String(r.site_id), validFrom: iso(new Date(String(r.valid_from)))!, validTo: iso(new Date(String(r.valid_to)))!, status: r.status as Pass['status'],
-    };
-  }
-
   private async siteNames(tx: Tx, orgId: string): Promise<Map<string, string>> {
     const { rows } = await tx.execute(sql`select id, name from sites where org_id = ${orgId}`);
     return new Map(rows.map((r) => [String(r.id), String(r.name)]));
   }
 
-  private async userName(tx: Tx, userId: string): Promise<string> {
+  async userName(tx: Tx, userId: string): Promise<string> {
     const { rows } = await tx.execute(sql`select name from users where id = ${userId}`);
     return String(rows[0]?.name ?? '');
   }

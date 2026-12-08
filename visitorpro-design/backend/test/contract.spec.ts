@@ -13,7 +13,7 @@ import { freshOrg, newAccount, startApp, touched, type TestApp } from './helpers
 
 type Spec = { paths: Record<string, Record<string, { 'x-milestone'?: string }>> };
 const spec = openapiDocument() as Spec;
-const IMPLEMENTED = ['B1', 'B2'];
+const IMPLEMENTED = ['B1', 'B2', 'B3'];
 const implementedOps = Object.entries(spec.paths).flatMap(([path, ops]) =>
   Object.entries(ops)
     .filter(([, op]) => typeof op === 'object' && op && IMPLEMENTED.includes(op['x-milestone'] ?? ''))
@@ -86,6 +86,20 @@ it('answers every implemented route as the contract says', async () => {
   await t.call('POST', `/visits/${visitId}/check-out`, { ...guard, body: {} });
   await t.call('POST', `/visits/${visitId}/check-in`, { ...guard, body: {} });
   await t.call('GET', '/hosts', guard);
+  // B3: invites and passes.
+  const staff = { token: o.staff.token, org: o.orgId };
+  const expectedAt = new Date(Date.now() + 3_600_000).toISOString();
+  const invite = await t.call('POST', '/invites', { ...staff, body: { name: 'Contract Guest', phone: '+92 300 1234567', purpose: 'Demo', expectedAt, channel: 'sms' } });
+  const passId = invite.body.pass.id as string;
+  await t.call('GET', '/passes', guard);
+  await t.call('GET', '/passes/counts', guard);
+  await t.call('GET', '/passes/gate-list', guard);
+  await t.call('GET', '/passes/keys', guard);
+  await t.call('GET', `/passes/${passId}`, guard);
+  await t.call('POST', '/passes/scan', { ...guard, body: { token: invite.body.pass.qrToken, siteId: null } });
+  await t.call('POST', '/passes/lookup-code', { ...guard, body: { code: invite.body.pass.number, siteId: o.siteId } });
+  await t.call('POST', `/passes/${passId}/resend`, { ...staff, body: { channel: 'whatsapp' } });
+  await t.call('POST', `/passes/${passId}/revoke`, { ...staff, body: { reason: 'Meeting cancelled' } });
   expect([...touched].sort()).toEqual(expect.arrayContaining([...implementedOps].sort()));
 });
 
@@ -93,7 +107,7 @@ it('answers unknown routes, routes of later milestones and bad JSON with {code, 
   const server = t.app.getHttpServer();
   const unknown = await request(server).get('/v1/nothing-here');
   expect([unknown.status, unknown.body]).toEqual([404, { code: 'not_found', message: 'Not found' }]);
-  const later = await request(server).get('/v1/passes').set('Authorization', `Bearer ${(await t.signIn('sara.qureshi')).tokens.accessToken}`);
+  const later = await request(server).get('/v1/requests').set('Authorization', `Bearer ${(await t.signIn('sara.qureshi')).tokens.accessToken}`);
   expect([later.status, later.body.code]).toEqual([404, 'not_found']);
   const badJson = await request(server).post('/v1/auth/login').set('Content-Type', 'application/json').set('Idempotency-Key', randomUUID()).send('{"username":');
   expect([badJson.status, badJson.body.code]).toEqual([400, 'validation']);

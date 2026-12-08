@@ -142,6 +142,18 @@ B2 already issues the walk-in pass with a signed token (below); the pass routes 
   `kid`, so keys rotate without breaking passes already sent.
 - Revocation is not in the token: gates rely on the synced `GET /passes/gate-list`, which leaves
   revoked passes out and carries only SHA-256 hashes of tokens.
+- An invite (`POST /invites`) creates an expected visit and a pass valid from `expectedAt` for ten
+  hours, and sends a six-digit one-time code with it. Only a keyed HMAC of the code is stored (a key per
+  organization); `POST /passes/lookup-code` finds a pass by its number or by that code. After check-in
+  the code reads as `used`; the pass number still finds the visitor. A resend sends a new code and the
+  old one stops working.
+- A failed WhatsApp delivery falls back to SMS; `deliveredVia` names the channel actually used. Until
+  B7, messages go to the memory or console transport (`MAIL_TRANSPORT`), which fail WhatsApp for
+  numbers ending 0000, as the mock does.
+- Scan and lookup results, in order: `not_found` (unknown, or another organization's), `blocked`
+  (revoked, or the visitor matches the watchlist: one alert per visit), `used` (visit over),
+  `wrong_site`, `valid` with `check_out` (visitor on site), `expired`, `not_yet_valid` (more than two
+  hours early), `valid` with `check_in`.
 
 ## 11. Audit
 

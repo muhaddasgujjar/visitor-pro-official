@@ -85,12 +85,28 @@ export class OrgKeys {
     return { token: `${signingInput}.${signature}`, kid };
   }
 
-  /** The organization's signing public keys by kid (raw 32-byte Ed25519 keys, base64url). */
-  async publicKeys(db: Executor, orgId: string): Promise<{ kid: string; publicKey: string; retired: boolean }[]> {
+  /**
+   * The organization's signing public keys by kid (raw 32-byte Ed25519 keys, base64url), oldest first.
+   * The live key is made first if the organization has none yet, so a gate can sync keys before the
+   * first pass is issued.
+   */
+  async publicKeys(db: Executor, orgId: string): Promise<{ kid: string; publicKey: string; createdAt: Date; retiredAt: Date | null }[]> {
+    await this.currentSigningKey(db, orgId);
     const { rows } = await db.execute(
-      sql`select kid, public_key, retired_at from org_keys where org_id = ${orgId} and purpose = 'pass_signing' order by created_at`,
+      sql`select kid, public_key, created_at, retired_at from org_keys where org_id = ${orgId} and purpose = 'pass_signing' order by created_at, kid`,
     );
-    return rows.map((r) => ({ kid: String(r.kid), publicKey: String(r.public_key), retired: r.retired_at !== null }));
+    const date = (v: unknown) => (v === null || v === undefined ? null : v instanceof Date ? v : new Date(String(v)));
+    return rows.map((r) => ({ kid: String(r.kid), publicKey: String(r.public_key), createdAt: date(r.created_at)!, retiredAt: date(r.retired_at) }));
+  }
+
+  // ----- one-time pass codes -----
+
+  /**
+   * Keyed HMAC of an invite's six-digit gate code, per organization. Only the hash is stored: the
+   * code reaches the visitor in the invite message and is looked up by hash at the gate.
+   */
+  passCodeHash(orgId: string, code: string): string {
+    return hmacHex(deriveKey(this.masterKey, `pass-code:${orgId}`), code.trim());
   }
 
   // ----- internals -----

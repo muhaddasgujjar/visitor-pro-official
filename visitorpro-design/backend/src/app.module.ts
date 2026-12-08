@@ -22,6 +22,9 @@ import { MembersController } from './members/members.controller';
 import { MembersService } from './members/members.service';
 import { OrgsController } from './orgs/orgs.controller';
 import { OrgsService } from './orgs/orgs.service';
+import { Messenger } from './passes/messenger';
+import { PassesController } from './passes/passes.controller';
+import { PassesService } from './passes/passes.service';
 import { SettingsController, SettingsService } from './settings/settings.controller';
 import { VisitsController } from './visits/visits.controller';
 import { VisitsService } from './visits/visits.service';
@@ -32,7 +35,7 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [LoggerModule.forRoot(pinoParams(env.LOG_LEVEL))],
-      controllers: [HealthController, AuthController, MeController, OrgsController, MembersController, SettingsController, VisitsController, FilesController],
+      controllers: [HealthController, AuthController, MeController, OrgsController, MembersController, SettingsController, VisitsController, FilesController, PassesController],
       providers: [
         { provide: ENV, useValue: env },
         DbService,
@@ -48,6 +51,8 @@ export class AppModule {
         StorageService,
         VisitsService,
         FilesService,
+        Messenger,
+        PassesService,
         { provide: APP_INTERCEPTOR, useClass: ApiInterceptor },
         { provide: APP_FILTER, useClass: ErrorFilter },
       ],

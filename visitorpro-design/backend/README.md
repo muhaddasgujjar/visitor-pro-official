@@ -11,6 +11,11 @@ Built so far:
   with a signed QR pass, detail and timeline, audited ID reveal, check-in, check-out), hosts, uploads
   and files by signed URLs. ID numbers are encrypted per organization; images live in a private
   S3 bucket (SeaweedFS locally).
+- **B3:** pre-booking (`/invites`), pass list, counts and detail, the gate list for offline scanning
+  (token hashes only), the organization's Ed25519 public keys by `kid`, scan, manual lookup by pass
+  number or one-time code, revoke and resend. Invite messages use `MAIL_TRANSPORT` (memory or
+  console) until the real WhatsApp, SMS and email workers arrive in B7. The seeded invite of Sana
+  Malik (VP-0472) has the mock's one-time code `482102`.
 
 Later routes answer 404 `not_found` until their milestone (see `x-milestone` in the spec).
 

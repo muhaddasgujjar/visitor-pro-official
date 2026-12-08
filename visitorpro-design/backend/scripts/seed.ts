@@ -121,7 +121,9 @@ export async function seed(ownerUrl: string): Promise<void> {
     );
     const masterKey = process.env.MASTER_KEY;
     if (!masterKey) throw new Error('Set MASTER_KEY: the seed encrypts sample ID numbers with the API\'s keys');
-    await seedVisits(client, new OrgKeys(masterKey));
+    const keys = new OrgKeys(masterKey);
+    await seedVisits(client, keys);
+    await seedPassCodes(client, keys);
     await client.query('commit');
   } catch (e) {
     await client.query('rollback');
@@ -223,6 +225,17 @@ async function seedVisits(client: PoolClient, keys: OrgKeys): Promise<void> {
     `insert into watchlist (org_id, id_hash, id_number_cipher, id_number_masked, reason_code, created_by, created_at)
      values ($1, $2, $3, $4, 'failed_id', $5, now() - interval '100 days')`,
     [org, watched.hash, watched.cipher, watched.masked, users.sara],
+  );
+}
+
+/** The one-time gate code of Sana's invite, as in the mock (scan tests type 482102). Also fills databases seeded before B3. */
+export const SEED_PASS_CODE = '482102';
+
+async function seedPassCodes(client: PoolClient, keys: OrgKeys): Promise<void> {
+  const org = orgs.crescent;
+  await client.query(
+    `update passes set one_time_code_hash = $1 where org_id = $2 and number = 'VP-0472' and one_time_code_hash is null`,
+    [keys.passCodeHash(org, SEED_PASS_CODE), org],
   );
 }
 
