@@ -25,8 +25,11 @@ Built so far:
   reveal, entry and return photos per policy, partial returns, mismatch closes as Issue and alerts
   admins once, re-open with a reason). The seed adds the mock's three equipment passes and the eight
   organization-type playbooks from `db/playbooks.json`.
+- **B6:** reports (daily, weekly, monthly totals against the period before, traffic chart; PDF export
+  behind a signed URL) and the audit log (newest first, type filter, stable cursor paging, CSV
+  export that is itself audited and safe to open in a spreadsheet).
 
-Later routes answer 404 `not_found` until their milestone (see `x-milestone` in the spec).
+Every route in the spec is implemented as of B6. B7 adds the background workers (real WhatsApp, SMS, email and push delivery, scheduled jobs) and the WebSocket.
 
 ## Run everything in Docker
 

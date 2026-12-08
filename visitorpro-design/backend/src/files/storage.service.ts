@@ -77,6 +77,12 @@ export class StorageService implements OnModuleDestroy {
     return getSignedUrl(this.publicSigner, new GetObjectCommand({ Bucket: this.bucket, Key: this.objectKey(orgId, key) }), { expiresIn: SIGNED_URL_SECONDS });
   }
 
+  /** Stores a file the API made itself (a report PDF); the phone then gets it by signGet. */
+  async put(orgId: string, key: string, body: Uint8Array, contentType: string): Promise<void> {
+    await this.ensureBucket();
+    await this.internal.send(new PutObjectCommand({ Bucket: this.bucket, Key: this.objectKey(orgId, key), Body: body, ContentType: contentType }));
+  }
+
   /** Whether the phone finished the upload (a visit only points at files that are there). */
   async exists(orgId: string, key: string): Promise<boolean> {
     await this.ensureBucket();

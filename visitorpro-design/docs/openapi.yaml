@@ -2452,6 +2452,7 @@ components:
     ReportRange: { type: string, enum: [daily, weekly, monthly] }
     ReportTotals:
       type: object
+      unevaluatedProperties: false
       required: [visitors, checkedIn, checkedOut, pending]
       properties:
         visitors: { type: integer }
@@ -2460,6 +2461,7 @@ components:
         pending: { type: integer }
     Report:
       type: object
+      unevaluatedProperties: false
       required: [range, from, to, totals, previous, traffic]
       properties:
         range: { $ref: '#/components/schemas/ReportRange' }
@@ -2471,11 +2473,13 @@ components:
           type: array
           items:
             type: object
+            unevaluatedProperties: false
             required: [label, count]
             properties: { label: { type: string }, count: { type: integer } }
     AuditType: { type: string, enum: [id_access, passes, admin] }
     AuditEntry:
       type: object
+      unevaluatedProperties: false
       required: [id, actorId, actorName, action, type, targetType, targetId, summary, at]
       properties:
         id: { type: string }
@@ -2489,12 +2493,14 @@ components:
         at: { $ref: '#/components/schemas/DateTime' }
     AuditPage:
       type: object
+      unevaluatedProperties: false
       required: [items, nextCursor]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/AuditEntry' } }
         nextCursor: { type: [string, 'null'] }
     ExportResponse:
       type: object
+      unevaluatedProperties: false
       required: [url, expiresIn]
       properties:
         url: { type: string }

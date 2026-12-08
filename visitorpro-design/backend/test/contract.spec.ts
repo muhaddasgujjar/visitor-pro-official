@@ -13,7 +13,7 @@ import { freshOrg, newAccount, sqlAs, startApp, touched, type TestApp } from './
 
 type Spec = { paths: Record<string, Record<string, { 'x-milestone'?: string }>> };
 const spec = openapiDocument() as Spec;
-const IMPLEMENTED = ['B1', 'B2', 'B3', 'B4', 'B5'];
+const IMPLEMENTED = ['B1', 'B2', 'B3', 'B4', 'B5', 'B6'];
 const implementedOps = Object.entries(spec.paths).flatMap(([path, ops]) =>
   Object.entries(ops)
     .filter(([, op]) => typeof op === 'object' && op && IMPLEMENTED.includes(op['x-milestone'] ?? ''))
@@ -135,15 +135,19 @@ it('answers every implemented route as the contract says', async () => {
   await t.call('POST', `/equipment/${eq.body.id}/reveal-id`, guard);
   await t.call('POST', `/equipment/${eq.body.id}/return-check`, { ...guard, body: { items: [{ itemId: eq.body.items[0].id, qtyReturned: 3 }], vehicleChecks: [true, true, true] } });
   await t.call('POST', `/equipment/${eq.body.id}/reopen`, { ...admin, body: { reason: 'Recount' } });
+  // B6: reports and the audit log.
+  for (const range of ['daily', 'weekly', 'monthly']) await t.call('GET', '/reports', { ...admin, query: { range } });
+  await t.call('GET', '/reports/export', { ...admin, query: { range: 'weekly' } });
+  const auditPage = await t.call('GET', '/audit', { ...admin, query: { limit: '2' } });
+  await t.call('GET', '/audit', { ...admin, query: { type: 'passes', cursor: auditPage.body.nextCursor } });
+  await t.call('GET', '/audit/export', { ...admin, query: { type: 'id_access' } });
   expect([...touched].sort()).toEqual(expect.arrayContaining([...implementedOps].sort()));
 });
 
-it('answers unknown routes, routes of later milestones and bad JSON with {code, message}', async () => {
+it('answers unknown routes and bad JSON with {code, message}', async () => {
   const server = t.app.getHttpServer();
   const unknown = await request(server).get('/v1/nothing-here');
   expect([unknown.status, unknown.body]).toEqual([404, { code: 'not_found', message: 'Not found' }]);
-  const later = await request(server).get('/v1/reports').set('Authorization', `Bearer ${(await t.signIn('sara.qureshi')).tokens.accessToken}`);
-  expect([later.status, later.body.code]).toEqual([404, 'not_found']);
   const badJson = await request(server).post('/v1/auth/login').set('Content-Type', 'application/json').set('Idempotency-Key', randomUUID()).send('{"username":');
   expect([badJson.status, badJson.body.code]).toEqual([400, 'validation']);
   expect(unknown.headers['x-powered-by']).toBeUndefined();

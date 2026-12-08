@@ -17,6 +17,7 @@ import { ErrorFilter } from './context/error.filter';
 import { IdempotencyService } from './context/idempotency.service';
 import { DbService } from './db/db.service';
 import { EmergencyController, EmergencyService } from './emergency/emergency.service';
+import { AuditController, AuditService } from './audit/audit.service';
 import { EquipmentController, EquipmentService } from './equipment/equipment.service';
 import { FilesController, FilesService } from './files/files.controller';
 import { StorageService } from './files/storage.service';
@@ -30,6 +31,7 @@ import { OrgsService } from './orgs/orgs.service';
 import { Messenger } from './passes/messenger';
 import { PassesController } from './passes/passes.controller';
 import { PassesService } from './passes/passes.service';
+import { ReportsController, ReportsService } from './reports/reports.service';
 import { RequestsController, RequestsService } from './requests/requests.service';
 import { SettingsController, SettingsService } from './settings/settings.controller';
 import { VisitsController } from './visits/visits.controller';
@@ -44,7 +46,7 @@ export class AppModule {
       imports: [LoggerModule.forRoot(pinoParams(env.LOG_LEVEL))],
       controllers: [HealthController, AuthController, MeController, OrgsController, MembersController, SettingsController, VisitsController, FilesController, PassesController,
         RequestsController, AlertsController, DevicesController, WatchlistController, EmergencyController,
-        EquipmentController],
+        EquipmentController, ReportsController, AuditController],
       providers: [
         { provide: ENV, useValue: env },
         DbService,
@@ -68,6 +70,8 @@ export class AppModule {
         WatchlistService,
         EmergencyService,
         EquipmentService,
+        ReportsService,
+        AuditService,
         { provide: APP_INTERCEPTOR, useClass: ApiInterceptor },
         { provide: APP_FILTER, useClass: ErrorFilter },
       ],

@@ -117,7 +117,9 @@ export async function startApp(overrides: Record<string, string> = {}): Promise<
     if (method !== 'GET' && opts.key !== null) req = req.set('Idempotency-Key', opts.key ?? randomUUID());
     for (const [k, v] of Object.entries(opts.headers ?? {})) req = req.set(k, v);
     const res = opts.body !== undefined ? await req.send(opts.body as object) : await req;
-    assertContract(method, path, res.status, res.body, res.headers['content-type']);
+    // A text response (CSV) is in res.text; supertest leaves res.body empty for it.
+    const json = /json/.test(String(res.headers['content-type'] ?? ''));
+    assertContract(method, path, res.status, json || res.text === undefined ? res.body : res.text, res.headers['content-type']);
     return res;
   };
 

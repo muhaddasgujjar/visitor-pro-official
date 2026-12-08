@@ -192,10 +192,27 @@ B2 already issues the walk-in pass with a signed token (below); the pass routes 
   (a copy of the app's `PLAYBOOKS`, kept equal by a test). It is read-only for the API, and there is no
   route yet. The end-of-day sweep of passes still out is a B7 job.
 
+## 10c. Reports and audit log (B6)
+
+- **Reports** count in `APP_TIMEZONE`. Daily runs from local midnight to now and compares with the
+  whole of yesterday. Weekly is the last 7 days and monthly the last 30 (today included), each against
+  the same length before. Visitors are visits not declined whose check-in (or expected time) falls in
+  the period. Pending counts requests still pending that arrived in it. Traffic counts check-ins: two-hour
+  bars from 8 AM for daily, one bar a day for weekly, five bars of six days for monthly. An unknown
+  `range` reads as daily, as in the mock.
+- **Report export** builds a one-page PDF with counts only, no personal data. It is stored under the
+  organization in the private bucket and returned as a 60-second signed URL. Clearing out old exports
+  is a B7 job.
+- **Audit list**: newest first. `cursor` is opaque: it holds the time and id of the last entry, so
+  entries written while someone scrolls do not shift the pages. An unknown `type` matches nothing.
+- **Audit export**: CSV (`text/csv`), up to 50,000 newest entries. A cell that a spreadsheet would run as a formula
+  (starting with `=`, `+`, `-`, `@`, a tab or a carriage return) gets a leading `'`. Each export
+  writes an `audit.export` entry (type `admin`) after it reads, so an export never lists itself.
+
 ## 11. Audit
 
 Sensitive actions write an `audit_log` row in the same transaction: `id.view` (type `id_access`),
-`pass.*` and `equipment.*` (`passes`), `member.*`, `org.*`, `settings.*`, `watchlist.*`, `request.*` (`admin`). Summaries
+`pass.*` and `equipment.*` (`passes`), `member.*`, `org.*`, `settings.*`, `watchlist.*`, `request.*`, `audit.export` (`admin`). Summaries
 never hold a full ID number.
 
 ## 12. Logs
