@@ -67,7 +67,15 @@ services:
       PORT: '3000'
       JWT_SECRET: local-dev-jwt-secret-change-me-0123456789abcdef
       MASTER_KEY: bG9jYWwtZGV2LW1hc3Rlci1rZXktMzItYnl0ZXMhISE=
-      MAIL_TRANSPORT: console
+      # Messages are printed to this log unless MAIL_TRANSPORT=live is set in a git-ignored .env next to
+      # this file, with the Resend and/or Twilio keys; a channel without its keys stays printed.
+      MAIL_TRANSPORT: ${MAIL_TRANSPORT:-console}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_SMS_FROM: ${TWILIO_SMS_FROM:-}
+      TWILIO_WHATSAPP_FROM: ${TWILIO_WHATSAPP_FROM:-}
       S3_ENDPOINT: http://s3:8333
       S3_BUCKET: visitorpro
       S3_ACCESS_KEY: visitorpro

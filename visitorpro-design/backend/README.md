@@ -147,6 +147,12 @@ Emails are the username without the dot at `example.com` (for example `hamzaali@
 Mail is printed to the API log (`MAIL_TRANSPORT=console`), so password-reset links show up in
 `docker compose logs api`.
 
+To send real messages locally, put the keys in a git-ignored `.env` next to `docker-compose.yml`:
+`MAIL_TRANSPORT=live`, then `RESEND_API_KEY` + `MAIL_FROM` for email and `TWILIO_ACCOUNT_SID` +
+`TWILIO_AUTH_TOKEN` + `TWILIO_SMS_FROM` / `TWILIO_WHATSAPP_FROM` for SMS and WhatsApp. Outside
+production a channel without its keys is still printed, so each provider can go live on its own.
+Apply with `docker compose up -d api worker`.
+
 ## Point the mobile app at this API
 
 The app reads `EXPO_PUBLIC_API_URL` when Metro starts. Development builds allow `http://`;

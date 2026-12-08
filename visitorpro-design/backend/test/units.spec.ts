@@ -2,7 +2,7 @@ import { decrypt, deriveKey, encrypt } from '../src/common/crypto';
 import { clampLimit } from '../src/common/http';
 import { scrub } from '../src/common/logger';
 import { loadEnv } from '../src/config/env';
-import { LiveTransport } from '../src/delivery/transport';
+import { ConsoleTransport, LiveTransport, MixedTransport, transportFor } from '../src/delivery/transport';
 
 describe('scrub (logs never hold personal data)', () => {
   it.each([
@@ -55,7 +55,12 @@ describe('environment', () => {
   });
 
   it('needs every provider setting for the live transport', () => {
-    expect(() => loadEnv({ ...ok, MAIL_TRANSPORT: 'live' })).toThrow(/RESEND_API_KEY[\s\S]*TWILIO_WHATSAPP_FROM/);
+    expect(() => loadEnv({ ...ok, NODE_ENV: 'production', MAIL_TRANSPORT: 'live' })).toThrow(/RESEND_API_KEY[\s\S]*TWILIO_WHATSAPP_FROM/);
+    // Development may go live one provider at a time, but never with a half-set provider.
+    expect(loadEnv({ ...ok, MAIL_TRANSPORT: 'live', RESEND_API_KEY: 're_x', MAIL_FROM: 'a <a@example.com>' }).MAIL_TRANSPORT).toBe('live');
+    expect(() => loadEnv({ ...ok, MAIL_TRANSPORT: 'live', RESEND_API_KEY: 're_x' })).toThrow(/MAIL_FROM/);
+    expect(() => loadEnv({ ...ok, TWILIO_ACCOUNT_SID: 'AC1' })).toThrow(/TWILIO_AUTH_TOKEN/);
+    expect(() => loadEnv({ ...ok, TWILIO_SMS_FROM: '+1555' })).toThrow(/TWILIO_ACCOUNT_SID/);
     const live = {
       ...ok, MAIL_TRANSPORT: 'live', RESEND_API_KEY: 're_x', MAIL_FROM: 'VisitorPro <no-reply@example.com>',
       TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 'tok', TWILIO_SMS_FROM: '+15550000000', TWILIO_WHATSAPP_FROM: '+15550000001',
@@ -74,6 +79,34 @@ describe('environment', () => {
 describe('page limit', () => {
   it('is held to 1..100 like the mock, 20 when missing or unreadable', () => {
     expect([clampLimit(undefined), clampLimit('abc'), clampLimit('0'), clampLimit('-5'), clampLimit('200'), clampLimit('35')]).toEqual([20, 20, 20, 1, 100, 35]);
+  });
+});
+
+describe('transportFor (which channels go live)', () => {
+  const base = {
+    DATABASE_URL: 'postgres://vp_app:x@localhost/db', REDIS_URL: 'redis://localhost:6379', JWT_SECRET: 'x'.repeat(32),
+    MASTER_KEY: Buffer.alloc(32).toString('base64'), S3_ENDPOINT: 'http://localhost:8333', S3_BUCKET: 'visitorpro', S3_ACCESS_KEY: 'k', S3_SECRET_KEY: 's',
+    MAIL_TRANSPORT: 'live',
+  };
+  const twilio = { TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 'tok', TWILIO_SMS_FROM: '+15550000000', TWILIO_WHATSAPP_FROM: '+15550000001' };
+  const resend = { RESEND_API_KEY: 're_x', MAIL_FROM: 'VisitorPro <no-reply@example.com>' };
+
+  it('is fully live when every provider is set', () => {
+    expect(transportFor(loadEnv({ ...base, ...resend, ...twilio }))).toBeInstanceOf(LiveTransport);
+  });
+
+  it('in development, prints the channels whose provider is missing', async () => {
+    const t = transportFor(loadEnv({ ...base, ...resend }));
+    expect(t).toBeInstanceOf(MixedTransport);
+    const write = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const sms = jest.spyOn(ConsoleTransport.prototype, 'sms');
+    try {
+      expect(await t.sms('+923001234567', 'Hi')).toEqual({ ok: true });
+      expect(sms).toHaveBeenCalled();
+    } finally {
+      write.mockRestore();
+      sms.mockRestore();
+    }
   });
 });
 

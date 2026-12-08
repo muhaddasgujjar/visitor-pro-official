@@ -173,8 +173,43 @@ export class LiveTransport implements Transport {
 
 export const TRANSPORT = Symbol('TRANSPORT');
 
+/** Which channels have their provider settings (production requires all of them; see env.ts). */
+export function liveChannels(env: Env): { email: boolean; sms: boolean; whatsapp: boolean } {
+  const twilio = !!env.TWILIO_ACCOUNT_SID && !!env.TWILIO_AUTH_TOKEN;
+  return { email: !!env.RESEND_API_KEY && !!env.MAIL_FROM, sms: twilio && !!env.TWILIO_SMS_FROM, whatsapp: twilio && !!env.TWILIO_WHATSAPP_FROM };
+}
+
+/** Development with some providers set: those channels go live, the rest are printed. */
+export class MixedTransport implements Transport {
+  constructor(
+    private readonly live: Transport,
+    private readonly fallback: Transport,
+    private readonly on: { email: boolean; sms: boolean; whatsapp: boolean },
+  ) {}
+
+  email(to: string, subject: string, text: string) {
+    return (this.on.email ? this.live : this.fallback).email(to, subject, text);
+  }
+
+  sms(to: string, text: string) {
+    return (this.on.sms ? this.live : this.fallback).sms(to, text);
+  }
+
+  whatsapp(to: string, text: string) {
+    return (this.on.whatsapp ? this.live : this.fallback).whatsapp(to, text);
+  }
+
+  push(messages: PushOut[]) {
+    return this.live.push(messages);
+  }
+}
+
 export function transportFor(env: Env): Transport {
-  if (env.MAIL_TRANSPORT === 'live') return new LiveTransport(env);
+  if (env.MAIL_TRANSPORT === 'live') {
+    const on = liveChannels(env);
+    if (on.email && on.sms && on.whatsapp) return new LiveTransport(env);
+    return new MixedTransport(new LiveTransport(env), new ConsoleTransport(), on);
+  }
   if (env.MAIL_TRANSPORT === 'console') return new ConsoleTransport();
   return new MemoryTransport();
 }

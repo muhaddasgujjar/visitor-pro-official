@@ -82,17 +82,28 @@ const schema = z
     if (env.NODE_ENV === 'production' && env.MAIL_TRANSPORT === 'memory') {
       ctx.addIssue({ code: 'custom', path: ['MAIL_TRANSPORT'], message: 'memory keeps messages in the process; production needs live' });
     }
-    if (env.MAIL_TRANSPORT === 'live') {
+    // Production needs every provider. In development a channel without its settings is printed
+    // instead (see transportFor), so email can go live before the Twilio account is ready.
+    if (env.MAIL_TRANSPORT === 'live' && env.NODE_ENV === 'production') {
       for (const k of ['RESEND_API_KEY', 'MAIL_FROM', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_SMS_FROM', 'TWILIO_WHATSAPP_FROM'] as const) {
-        if (!env[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'is required when MAIL_TRANSPORT is live' });
+        if (!env[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'is required when MAIL_TRANSPORT is live in production' });
       }
+    }
+    // A half-set provider is a typo, not a choice: refuse it everywhere.
+    const resend = [env.RESEND_API_KEY, env.MAIL_FROM].filter(Boolean).length;
+    if (resend === 1) ctx.addIssue({ code: 'custom', path: [env.RESEND_API_KEY ? 'MAIL_FROM' : 'RESEND_API_KEY'], message: 'RESEND_API_KEY and MAIL_FROM go together' });
+    const twilioAuth = [env.TWILIO_ACCOUNT_SID, env.TWILIO_AUTH_TOKEN].filter(Boolean).length;
+    if (twilioAuth === 1) ctx.addIssue({ code: 'custom', path: [env.TWILIO_ACCOUNT_SID ? 'TWILIO_AUTH_TOKEN' : 'TWILIO_ACCOUNT_SID'], message: 'TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN go together' });
+    if (twilioAuth === 0 && (env.TWILIO_SMS_FROM || env.TWILIO_WHATSAPP_FROM)) {
+      ctx.addIssue({ code: 'custom', path: ['TWILIO_ACCOUNT_SID'], message: 'a Twilio sender needs TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN' });
     }
   });
 
 export type Env = z.infer<typeof schema>;
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const parsed = schema.safeParse(source);
+  // Docker Compose passes an unset ${VAR:-} as an empty string: treat it as not set.
+  const parsed = schema.safeParse(Object.fromEntries(Object.entries(source).filter(([, v]) => v !== '')));
   if (!parsed.success) {
     const lines = parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`);
     throw new Error(`Invalid environment:\n${lines.join('\n')}`);
