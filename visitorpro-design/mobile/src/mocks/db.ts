@@ -11,7 +11,7 @@ import { encryptId, hashId } from './crypto';
 
 export const MOCK_PASSWORD = 'visitorpro';
 
-export type DbUser = S.User & { password: string; failedLogins: number; lockedUntil: number | null };
+export type DbUser = S.User & { password: string; failedLogins: number; lockedUntil: number | null; /** The Google account connected (sign in with Google). */ googleEmail?: string };
 export type DbMembership = { userId: string; orgId: string; role: Role; siteId: string | null; active: boolean };
 /** inSyncedAt / outSyncedAt: when an action queued offline reached the server (its local time is inAt / outAt). */
 export type DbVisit = S.Visit & {
@@ -95,6 +95,8 @@ export type Db = {
   pushes: DbPush[];
   messages: DbMessage[];
   settings: Record<string, S.Settings>;
+  /** W4: org id -> its saved report schedules (a range never saved is off). */
+  reportSchedules: Record<string, S.ReportSchedule[]>;
   /** access token -> user id */
   accessTokens: Map<string, string>;
   /** refresh token -> user id (rotated on every refresh) */
@@ -415,6 +417,7 @@ export function createSeedDb(now: Date = new Date()): Db {
     pushes: [],
     messages: [],
     settings: { [org1.id]: settingsFor(org1), [org2.id]: settingsFor(org2) },
+    reportSchedules: {},
     accessTokens: new Map(),
     refreshTokens: new Map(),
     revokedRefreshTokens: new Map(),

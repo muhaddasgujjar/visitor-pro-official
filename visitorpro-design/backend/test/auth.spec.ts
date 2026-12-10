@@ -159,6 +159,13 @@ describe('log-out and passwords', () => {
     const mail = t.mailer.outbox.at(-1)!;
     expect(mail.text).toMatch(/visitorpro:\/\/reset-password\?token=reset_/);
     const token = /token=([\w-]+)/.exec(mail.text)![1]!;
+    // A branded HTML email with a button, and the page that button opens hands the token to the app.
+    expect(mail.subject).toBe('Reset your VisitorPro password');
+    expect(mail.html).toContain('Choose a new password');
+    const page = await t.call('GET', `/reset-password?token=${token}`);
+    expect([page.status, page.headers['content-type']]).toEqual([200, expect.stringContaining('text/html')]);
+    expect(page.text).toContain(`visitorpro://reset-password?token=${token}`);
+    expect((await t.call('GET', '/reset-password?token=%3Cscript%3E')).status).toBe(404);
     expect((await t.call('POST', '/auth/password/reset', { body: { token, newPassword: 'reset-pass-1' } })).status).toBe(204);
     expect((await me(p.token)).status).toBe(401);
     expect((await refresh(p.refreshToken)).status).toBe(401);

@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Linking } from 'react-native';
 
 import { compressPhoto } from '@/lib/photo';
 import { db } from '@/mocks/db';
@@ -46,6 +47,27 @@ beforeEach(async () => {
 });
 
 describe('walk-in registration', () => {
+  it('sends the walk-in their pass on WhatsApp from this phone, like a pre-booking', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    try {
+      await toIdStep({ name: 'Omar Farooq', phone: '0333 4445557' });
+      await enterId();
+      await next();
+      await fireEvent.press(await screen.findByTestId('register-skip-photo'));
+      await fireEvent.press(await screen.findByRole('checkbox'));
+      await next();
+      expect(await screen.findByTestId('send-pass')).toHaveTextContent(/To 0333 4445557/);
+      await fireEvent.press(screen.getByTestId('send-pass-whatsapp'));
+      await waitFor(() => expect(openURL).toHaveBeenCalledTimes(1));
+      const url = new URL(openURL.mock.calls[0]![0]);
+      expect(`${url.origin}${url.pathname}`).toBe('https://wa.me/923334445557');
+      expect(url.searchParams.get('text')).toMatch(/Your visitor pass VP-\d+ .+ give the code \d{6}\./);
+      expect(await screen.findByTestId('send-pass-sent')).toHaveTextContent(/^Pass sent by WhatsApp/);
+    } finally {
+      openURL.mockRestore();
+    }
+  });
+
   it('registers a visitor and issues the pass with a QR code', async () => {
     await toIdStep();
     // CNIC format is checked on the ID step.

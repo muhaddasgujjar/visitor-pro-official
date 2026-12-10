@@ -30,6 +30,12 @@ export const errorCodes = [
   'rate_limited',
   'already_checked_in',
   'already_checked_out',
+  'account_exists',
+  'identity_taken',
+  'invalid_google_token',
+  'google_email_unverified',
+  'google_not_configured',
+  'google_unavailable',
   'unknown',
 ] as const;
 export type ErrorCode = (typeof errorCodes)[number];

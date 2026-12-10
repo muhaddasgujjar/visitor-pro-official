@@ -100,6 +100,13 @@ export async function signUp(input: SignupInput): Promise<void> {
   await completeSignIn(res, true);
 }
 
+/** Sign in with a Google ID token; true when this made a new account (onboarding comes next). */
+export async function signInWithGoogle(idToken: string, keepSignedIn = true): Promise<boolean> {
+  const res = await api.auth.google({ idToken });
+  await completeSignIn(res, keepSignedIn);
+  return res.created;
+}
+
 async function completeSignIn(res: AuthResponse, keepSignedIn: boolean) {
   set({ keepSignedIn });
   await storeTokens(res.tokens, keepSignedIn);

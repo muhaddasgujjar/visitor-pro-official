@@ -1,18 +1,20 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { router, useCanGoBack } from 'expo-router';
-import { useForm } from 'react-hook-form';
-import { StyleSheet, View } from 'react-native';
+import { useForm, useWatch } from 'react-hook-form';
 
 import { friendlyMessage } from '@/api';
 import { FormInput } from '@/components/form/FormInput';
-import { Banner, Button, Screen, Text } from '@/components/ui';
+import { Banner, Button } from '@/components/ui';
 import { t } from '@/i18n';
 import { useIsOffline } from '@/lib/network';
-import { spacing } from '@/theme';
 
+import { AuthLayout } from './AuthLayout';
+import { GoogleButton, OrDivider } from './AuthButtons';
+import { PasswordStrength } from './PasswordStrength';
 import { signupSchema, type SignupValues } from './forms';
 import { signUp } from './session';
+import { useGoogleSignIn } from './useGoogleSignIn';
 
 export function SignupScreen() {
   const canGoBack = useCanGoBack();
@@ -21,35 +23,31 @@ export function SignupScreen() {
     resolver: zodResolver(signupSchema),
     defaultValues: { name: '', username: '', email: '', password: '' },
   });
+  const password = useWatch({ control, name: 'password' });
   const signup = useMutation({ mutationFn: (v: SignupValues) => signUp(v) });
+  const google = useGoogleSignIn();
+  const busy = signup.isPending || google.isPending;
   const submit = () => void handleSubmit((v) => signup.mutate(v))();
 
   return (
-    <Screen
+    <AuthLayout
+      mode="signup"
+      shakeKey={signup.failureCount + google.failureCount}
       testID="signup-screen"
+      title={t('signup.title')}
+      subtitle={t('signup.subtitle')}
       onBack={canGoBack ? () => router.back() : undefined}
       offlineMessage={t('states.offlineForm')}
       footer={
         <>
-          <Button label={t('signup.submit')} loading={signup.isPending} disabled={offline || signup.isPending} onPress={submit} testID="signup-submit" />
-          <View style={styles.row}>
-            <Text variant="bodySmall" color="muted">
-              {t('signup.haveAccount')}
-            </Text>
-            <Button label={t('welcome.login')} variant="line" size="medium" fullWidth={false} onPress={() => router.replace('/login')} />
-          </View>
+          <Button label={t('signup.submit')} loading={signup.isPending} disabled={offline || busy} onPress={submit} testID="signup-submit" />
+          <OrDivider label={t('auth.orContinue')} />
+          <GoogleButton label={t('google.signUp')} onPress={() => google.mutate()} loading={google.isPending} disabled={offline || busy} testID="signup-google" />
         </>
       }
     >
-      <View style={styles.heading}>
-        <Text variant="display" accessibilityRole="header">
-          {t('signup.title')}
-        </Text>
-        <Text variant="body" color="muted">
-          {t('signup.subtitle')}
-        </Text>
-      </View>
       {signup.error ? <Banner text={friendlyMessage(signup.error)} testID="signup-error" /> : null}
+      {google.error ? <Banner tone="danger" text={friendlyMessage(google.error)} testID="signup-google-error" /> : null}
       <FormInput control={control} name="name" label={t('signup.name')} placeholder={t('signup.namePlaceholder')} autoComplete="name" testID="signup-name" />
       <FormInput
         control={control}
@@ -83,11 +81,8 @@ export function SignupScreen() {
         testID="signup-password"
         onSubmitEditing={submit}
       />
-    </Screen>
+      <PasswordStrength password={password} />
+    </AuthLayout>
   );
 }
 
-const styles = StyleSheet.create({
-  heading: { gap: spacing.xs },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
-});

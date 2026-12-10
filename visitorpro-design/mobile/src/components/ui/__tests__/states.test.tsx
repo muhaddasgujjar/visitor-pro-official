@@ -7,6 +7,7 @@ import { ApiError } from '@/api/errors';
 import { LoginScreen } from '@/features/auth/LoginScreen';
 
 import { EmptyState, ErrorState, LoadingState, QueryView } from '../states';
+import { ToastProvider } from '../Toast';
 
 jest.mock('expo-router', () => ({ router: { canGoBack: () => false, replace: jest.fn(), back: jest.fn() }, useCanGoBack: () => false }));
 
@@ -60,7 +61,9 @@ describe('screen states', () => {
     await render(
       <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
         <QueryClientProvider client={new QueryClient()}>
-          <LoginScreen />
+          <ToastProvider>
+            <LoginScreen />
+          </ToastProvider>
         </QueryClientProvider>
       </SafeAreaProvider>,
     );

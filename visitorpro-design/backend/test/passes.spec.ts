@@ -34,7 +34,7 @@ async function invite(who: Who, extra: Record<string, unknown> = {}) {
 async function codeSentTo(to: string): Promise<string> {
   await t.drain();
   const msg = [...t.messages()].reverse().find((m) => m.to === to);
-  return /code (\d{6})/.exec(msg?.text ?? '')![1]!;
+  return /code:?\*? (\d{6})/.exec(msg?.text ?? '')![1]!;
 }
 
 describe('pre-booking', () => {
@@ -286,7 +286,9 @@ describe('revoke and resend', () => {
     expect([email.status, email.body.message]).toEqual([400, 'There is no email address for this visitor']);
     const fax = await t.call('POST', `/passes/${inv.pass.id}/resend`, { ...as(o, 'guard'), body: { channel: 'fax' } });
     expect(fax.status).toBe(400);
+    // On site the visitor keeps the pass to leave, so it can still be sent; after check-out it cannot.
     await t.call('POST', `/visits/${inv.visit.id}/check-in`, { ...as(o, 'guard'), body: {} });
+    await t.call('POST', `/visits/${inv.visit.id}/check-out`, { ...as(o, 'guard'), body: {} });
     const used = await t.call('POST', `/passes/${inv.pass.id}/resend`, { ...as(o, 'guard'), body: { channel: 'sms' } });
     expect([used.status, used.body.code]).toEqual([409, 'conflict']);
     const audit = await sqlAs('owner', (c) => c.query("select summary from audit_log where org_id = $1 and action = 'pass.resend'", [o.orgId]));
@@ -343,7 +345,11 @@ describe('PHONE_MESSAGES=device (the staff member\'s phone sends WhatsApp and SM
     const wa = await d.call('POST', '/invites', { ...who, body: { ...base, channel: 'whatsapp' } });
     expect(wa.status).toBe(201);
     expect(wa.body.deliveredVia).toBe('whatsapp');
-    expect(wa.body.share).toEqual({ channel: 'whatsapp', phone: '+923007654321', text: `Your visitor pass ${wa.body.pass.number} for ${wa.body.share.text.split(" for ")[1]!.split(". Show")[0]}. Show the QR code at the gate, or give the code ${/code (\d{6})/.exec(wa.body.share.text)![1]}.` });
+    expect(wa.body.share).toMatchObject({ channel: 'whatsapp', phone: '+923007654321' });
+    // The branded WhatsApp form: header, *bold* labels, the pass number and the gate code.
+    expect(wa.body.share.text).toMatch(/^\*VisitorPro\* \| /);
+    expect(wa.body.share.text).toContain(`*Pass:* ${wa.body.pass.number}`);
+    expect(wa.body.share.text).toMatch(/\*Gate code:\* \d{6}/);
     // No WhatsApp-to-SMS guess on a number ending 0000: the phone decides how it goes.
     const zero = await d.call('POST', '/invites', { ...who, body: { ...base, phone: '+92 300 1230000', channel: 'whatsapp' } });
     expect([zero.body.deliveredVia, zero.body.share.channel]).toEqual(['whatsapp', 'whatsapp']);
@@ -360,6 +366,6 @@ describe('PHONE_MESSAGES=device (the staff member\'s phone sends WhatsApp and SM
     const re = await d.call('POST', `/passes/${wa.body.pass.id}/resend`, { ...who, body: { channel: 'sms' } });
     expect(re.status).toBe(200);
     expect(re.body).toMatchObject({ deliveredVia: 'sms', pass: { deliveredVia: 'sms' }, share: { channel: 'sms', phone: '+923007654321' } });
-    expect(/code (\d{6})/.exec(re.body.share.text)![1]).not.toBe(/code (\d{6})/.exec(wa.body.share.text)![1]);
+    expect(/code:?\*? (\d{6})/.exec(re.body.share.text)![1]).not.toBe(/code:?\*? (\d{6})/.exec(wa.body.share.text)![1]);
   });
 });

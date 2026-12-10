@@ -5,8 +5,9 @@ import { LoggerModule } from 'nestjs-pino';
 import { AlertsController, DevicesController } from './alerts/alerts.controller';
 import { AlertsService } from './alerts/alerts.service';
 import { Push } from './alerts/push';
-import { AuthController } from './auth/auth.controller';
+import { AuthController, ResetLandingController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
+import { GoogleVerifier } from './auth/google';
 import { Mailer } from './auth/mailer';
 import { TRANSPORT, transportFor } from './delivery/transport';
 import { TokensService } from './auth/tokens.service';
@@ -34,6 +35,7 @@ import { Messenger } from './passes/messenger';
 import { PassesController } from './passes/passes.controller';
 import { PassesService } from './passes/passes.service';
 import { ReportsController, ReportsService } from './reports/reports.service';
+import { ReportSchedulesController, ReportSchedulesService } from './reports/schedules';
 import { RequestsController, RequestsService } from './requests/requests.service';
 import { SettingsController, SettingsService } from './settings/settings.controller';
 import { VisitsController } from './visits/visits.controller';
@@ -47,9 +49,9 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [LoggerModule.forRoot(pinoParams(env.LOG_LEVEL))],
-      controllers: [HealthController, AuthController, MeController, OrgsController, MembersController, SettingsController, VisitsController, FilesController, PassesController,
+      controllers: [HealthController, AuthController, ResetLandingController, MeController, OrgsController, MembersController, SettingsController, VisitsController, FilesController, PassesController,
         RequestsController, AlertsController, DevicesController, WatchlistController, EmergencyController,
-        EquipmentController, ReportsController, AuditController, DataRightsController],
+        EquipmentController, ReportsController, ReportSchedulesController, AuditController, DataRightsController],
       providers: [
         { provide: ENV, useValue: env },
         { provide: TRANSPORT, useFactory: () => transportFor(env) },
@@ -59,6 +61,7 @@ export class AppModule {
         IdempotencyService,
         Mailer,
         AuthService,
+        GoogleVerifier,
         OrgsService,
         MembersService,
         SettingsService,
@@ -75,6 +78,7 @@ export class AppModule {
         EmergencyService,
         EquipmentService,
         ReportsService,
+        ReportSchedulesService,
         AuditService,
         LiveGateway,
         DataRightsService,

@@ -9,11 +9,12 @@ import { parse as parseYaml } from 'yaml';
 import { readFileSync } from 'node:fs';
 
 import { openapiDocument, openapiPath } from '../src/health/health.controller';
-import { freshOrg, newAccount, sqlAs, startApp, touched, type TestApp } from './helpers';
+import { passCardToken } from '../src/passes/pass-card';
+import { freshOrg, googleToken, newAccount, sqlAs, startApp, touched, type TestApp } from './helpers';
 
 type Spec = { paths: Record<string, Record<string, { 'x-milestone'?: string }>> };
 const spec = openapiDocument() as Spec;
-const IMPLEMENTED = ['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'W2'];
+const IMPLEMENTED = ['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'W2', 'W4', 'SSO', 'CARD'];
 const implementedOps = Object.entries(spec.paths).flatMap(([path, ops]) =>
   Object.entries(ops)
     .filter(([, op]) => typeof op === 'object' && op && IMPLEMENTED.includes(op['x-milestone'] ?? ''))
@@ -99,6 +100,9 @@ it('answers every implemented route as the contract says', async () => {
   await t.call('POST', '/passes/scan', { ...guard, body: { token: invite.body.pass.qrToken, siteId: null } });
   await t.call('POST', '/passes/lookup-code', { ...guard, body: { code: invite.body.pass.number, siteId: o.siteId } });
   await t.call('POST', `/passes/${passId}/resend`, { ...staff, body: { channel: 'whatsapp' } });
+  const card = passCardToken(process.env.JWT_SECRET!, o.orgId, passId);
+  await t.call('GET', `/p/${card}`);
+  await t.call('GET', `/p/${card}/qr.png`);
   await t.call('POST', `/passes/${passId}/revoke`, { ...staff, body: { reason: 'Meeting cancelled' } });
   // B4: requests, alerts, devices, watchlist, emergency.
   const requestId = randomUUID();
@@ -141,12 +145,21 @@ it('answers every implemented route as the contract says', async () => {
   const auditPage = await t.call('GET', '/audit', { ...admin, query: { limit: '2' } });
   await t.call('GET', '/audit', { ...admin, query: { type: 'passes', cursor: auditPage.body.nextCursor } });
   await t.call('GET', '/audit/export', { ...admin, query: { type: 'id_access' } });
+  // W4: report schedules and audit search.
+  await t.call('GET', '/reports/schedules', admin);
+  await t.call('PUT', '/reports/schedules/weekly', { ...admin, body: { enabled: true, recipients: [o.admin.id] } });
+  await t.call('GET', '/audit', { ...admin, query: { q: 'pass', from: '2020-01-01T00:00:00Z', to: '2099-01-01T00:00:00Z' } });
   // W2: the web console's visits export, with a date window.
   await t.call('GET', '/visits/export', { ...admin, query: { status: 'all', from: '2020-01-01T00:00:00Z', to: '2099-01-01T00:00:00Z' } });
   // B8: visitor data rights (the walk-in above may still be on site, so erasure may answer 409; both are checked against the contract).
   const subject = created.body.visit.visitor.id;
   await t.call('GET', `/visitors/${subject}/export`, admin);
   await t.call('POST', `/visitors/${subject}/erase`, { ...admin, body: { reason: 'Contract walk' } });
+  // SSO: sign in with Google (a new account), and connect Google to an existing one.
+  await t.call('POST', '/auth/google', { body: { idToken: googleToken(t) } });
+  await t.call('POST', '/me/google', { token: joiner.token, body: { idToken: googleToken(t, { email: `${joiner.username}@example.com` }) } });
+  // The page the password-reset email opens.
+  await t.call('GET', '/reset-password', { query: { token: `reset_${'a'.repeat(43)}` } });
   expect([...touched].sort()).toEqual(expect.arrayContaining([...implementedOps].sort()));
 });
 

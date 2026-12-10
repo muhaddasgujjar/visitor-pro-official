@@ -132,13 +132,13 @@ describe('the outbox', () => {
     const p = await invite(o, { channel: 'email', email: to, name: 'Ali <b>Khan</b>' });
     await t.drain();
     const mail = transport().sent.find((m) => m.kind === 'email' && m.to === to);
-    expect(mail).toMatchObject({ subject: expect.stringContaining(p.pass.number), text: expect.stringMatching(/give the code \d{6}\./), inline: ['pass-qr'] });
+    expect(mail).toMatchObject({ subject: expect.stringContaining(p.pass.number), text: expect.stringMatching(/Gate code: \d{6}/), inline: ['pass-qr'] });
     const html = mail?.kind === 'email' ? mail.html! : '';
     expect(html).toContain('src="cid:pass-qr"');
     expect(html).toContain('Ali &lt;b&gt;Khan&lt;/b&gt;');
     expect(html).not.toContain('<b>Khan');
     // The same one-time code in the card as in the plain-text part.
-    const code = /code (\d{6})/.exec(mail?.kind === 'email' ? mail.text : '')![1]!;
+    const code = /code:? (\d{6})/.exec(mail?.kind === 'email' ? mail.text : '')![1]!;
     expect(html.replace(/<[^>]+>/g, '')).toContain(code);
     expect((await outboxOf(o.orgId)).rows).toEqual([]);
   });

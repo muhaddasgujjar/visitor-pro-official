@@ -5,6 +5,10 @@ import { AlertsService } from '../alerts/alerts.service';
 import { ENV, type Env } from '../config/env';
 import { StorageService } from '../files/storage.service';
 import { safeError } from '../delivery/safe-error';
+import { reportEmail } from '../reports/report-email';
+import { reportPdf } from '../reports/report-pdf';
+import { buildReport, type ReportRange } from '../reports/reports.service';
+import { nextRunSql } from '../reports/schedules';
 import { WorkerDb } from './worker-db';
 
 /** Report PDFs are fetched within a minute of the export (signed URLs last 60 s); an hour is plenty. */
@@ -18,7 +22,8 @@ export const REPORT_PDF_HOURS = 1;
  *   was issued is flagged once, with one alert to those who verify returns;
  * - ID image retention (organizations.retention_days): older ID images are deleted from storage and
  *   the visitor no longer points at them;
- * - report PDFs older than an hour are deleted.
+ * - report PDFs older than an hour are deleted;
+ * - scheduled report emails (report_schedules) go out once their time has come.
  * One organization failing does not stop the others.
  */
 @Injectable()
@@ -45,6 +50,11 @@ export class Sweeps {
   /** Hourly: old report PDFs. */
   async reportsSweep(): Promise<number> {
     return this.eachOrg('report clean-up', (orgId) => this.reportPdfs(orgId));
+  }
+
+  /** Every few minutes: scheduled report emails that are due. */
+  async reportMailSweep(): Promise<number> {
+    return this.eachOrg('report email', (orgId) => this.reportMail(orgId));
   }
 
   private async eachOrg(what: string, fn: (orgId: string) => Promise<number>): Promise<number> {
@@ -125,6 +135,49 @@ export class Sweeps {
       });
     }
     return rows.length;
+  }
+
+  /**
+   * Due report schedules: the closed period's report to each recipient who is still an active admin
+   * with an email address, one outbox row each (the PDF rides in the row), then the next time. The
+   * rows and the new time commit together, so a crash never sends twice or skips; a schedule whose
+   * recipients have all gone moves on without sending.
+   */
+  async reportMail(orgId: string): Promise<number> {
+    const tz = this.env.APP_TIMEZONE;
+    return this.wdb.inOrg(orgId, async (tx) => {
+      const { rows: due } = await tx.execute(sql`
+        select range, to_jsonb(recipients) as recipients from report_schedules
+        where org_id = ${orgId} and enabled and next_run_at <= now()
+        for update skip locked`);
+      let sent = 0;
+      for (const d of due) {
+        const range = String(d.range) as ReportRange;
+        const ids = (d.recipients as string[]).join(',');
+        const { rows: to } = await tx.execute(sql`
+          select u.email from memberships m join users u on u.id = m.user_id
+          where m.org_id = ${orgId} and m.active and m.role = 'admin' and u.email is not null and u.email <> ''
+            and m.user_id = any (string_to_array(${ids}, ',')::uuid[])`);
+        if (to.length) {
+          const report = await buildReport(tx, orgId, range, tz, { closed: true });
+          const org = await tx.execute(sql`select name from organizations where id = ${orgId}`);
+          const orgName = String(org.rows[0]?.name ?? '');
+          const pdf = Buffer.from(await reportPdf(report, orgName, tz)).toString('base64');
+          const { text, ...mail } = reportEmail(report, orgName, tz, pdf);
+          for (const r of to) {
+            await tx.execute(sql`
+              insert into outbox (org_id, kind, channel, recipient, body, data)
+              values (${orgId}, 'message', 'email', ${String(r.email)}, ${text}, ${JSON.stringify({ report: mail })}::jsonb)`);
+          }
+          sent += to.length;
+        }
+        await tx.execute(sql`
+          update report_schedules set next_run_at = ${nextRunSql(range, tz)},
+                 last_sent_at = ${to.length ? sql`now()` : sql`last_sent_at`}
+          where org_id = ${orgId} and range = ${range}`);
+      }
+      return sent;
+    });
   }
 
   async reportPdfs(orgId: string, before = new Date(Date.now() - REPORT_PDF_HOURS * 3600_000)): Promise<number> {

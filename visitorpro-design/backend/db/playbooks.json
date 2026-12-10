@@ -683,6 +683,178 @@
       }
     ]
   },
+  "university": {
+    "type": "university",
+    "label": "University",
+    "color": "#0F4C81",
+    "tagline": "Campus gates with student and staff cards, guest passes, hostel visits and lab deliveries.",
+    "equipmentPasses": true,
+    "equipmentPurposes": [
+      "Lab equipment",
+      "Event setup",
+      "Vendor delivery",
+      "Maintenance"
+    ],
+    "purposes": [
+      "Admission",
+      "Faculty meeting",
+      "Seminar or event",
+      "Hostel visit",
+      "Interview",
+      "Vendor"
+    ],
+    "rules": [
+      {
+        "label": "Campus hours",
+        "value": "7 AM to 8 PM"
+      },
+      {
+        "label": "Students and staff",
+        "value": "University card at the gate"
+      },
+      {
+        "label": "Guests",
+        "value": "CNIC and a host department"
+      },
+      {
+        "label": "Hostel visitors",
+        "value": "Warden approval, until 6 PM"
+      },
+      {
+        "label": "Vehicles",
+        "value": "Campus sticker or gate pass"
+      }
+    ],
+    "scenarios": [
+      {
+        "id": "u1",
+        "name": "Admission visitor",
+        "description": "Applicants and parents to the admissions office",
+        "equipmentPass": false,
+        "fields": [
+          {
+            "label": "Applicant name",
+            "placeholder": "e.g. Hamza Ali"
+          },
+          {
+            "label": "Programme",
+            "placeholder": "e.g. BS Computer Science"
+          }
+        ],
+        "checklist": [
+          "Directed to the admissions office",
+          "CNIC or B-form checked",
+          "Visitor pass is worn"
+        ]
+      },
+      {
+        "id": "u2",
+        "name": "Hostel visit",
+        "description": "Warden approval and visiting hours",
+        "equipmentPass": false,
+        "fields": [
+          {
+            "label": "Student name and hostel",
+            "placeholder": "e.g. Ali, Hostel 3"
+          },
+          {
+            "label": "Relation",
+            "placeholder": "e.g. Brother"
+          }
+        ],
+        "checklist": [
+          "Warden approved the visit",
+          "Within hostel visiting hours",
+          "CNIC checked",
+          "Visit written in the hostel register"
+        ]
+      },
+      {
+        "id": "u3",
+        "name": "Faculty meeting",
+        "description": "The host department confirms",
+        "equipmentPass": false,
+        "fields": [
+          {
+            "label": "Department",
+            "placeholder": "e.g. Physics"
+          },
+          {
+            "label": "Faculty member",
+            "placeholder": "Name"
+          }
+        ],
+        "checklist": [
+          "Host department confirmed",
+          "Directions or escort given",
+          "Visitor pass is worn"
+        ]
+      },
+      {
+        "id": "u4",
+        "name": "Seminar or event guest",
+        "description": "Guest list from the organising society",
+        "equipmentPass": false,
+        "fields": [
+          {
+            "label": "Event",
+            "placeholder": "e.g. Career fair"
+          },
+          {
+            "label": "Organiser",
+            "placeholder": "e.g. Career services"
+          }
+        ],
+        "checklist": [
+          "Name is on the guest list",
+          "CNIC checked",
+          "Event pass issued"
+        ]
+      },
+      {
+        "id": "u5",
+        "name": "Alumni visit",
+        "description": "Alumni card or degree record",
+        "equipmentPass": false,
+        "fields": [
+          {
+            "label": "Graduation year",
+            "placeholder": "e.g. 2019"
+          },
+          {
+            "label": "Visiting",
+            "placeholder": "e.g. Registrar office"
+          }
+        ],
+        "checklist": [
+          "Alumni card or record checked",
+          "Purpose recorded",
+          "Visitor pass is worn"
+        ]
+      },
+      {
+        "id": "ev_university",
+        "name": "Lab or event equipment vehicle",
+        "description": "Supplies and setup gear, listed in and out",
+        "equipmentPass": true,
+        "fields": [
+          {
+            "label": "Company",
+            "placeholder": "e.g. Scientific Supplies"
+          },
+          {
+            "label": "Vehicle plate",
+            "placeholder": "e.g. LEA-4521"
+          }
+        ],
+        "checklist": [
+          "Delivery approved by the department",
+          "Items counted at the gate",
+          "Escort assigned"
+        ]
+      }
+    ]
+  },
   "factory": {
     "type": "factory",
     "label": "Factory",

@@ -19,6 +19,7 @@ import { StatusPill } from './components';
 import { formatTime, formatWhen, timelineLabel } from './format';
 import { useRevealId, useVisitDetail } from './queries';
 import { useCheckInOutAction } from './useCheckInOutAction';
+import { VisitorImages } from './VisitorImages';
 
 const idTypeLabel = { cnic: 'visit.idType.cnic', passport: 'visit.idType.passport', licence: 'visit.idType.licence' } as const;
 
@@ -131,6 +132,14 @@ function VisitBody({ visit }: { visit: VisitDetail }) {
           </InfoRow>
         ) : null}
       </Card>
+
+      <VisitorImages
+        visitId={visit.id}
+        name={visit.visitor.name}
+        photoKey={visit.photoKey}
+        idImageKey={visit.idImageKey}
+        canViewId={!!role && can(role, 'id.view')}
+      />
 
       {visit.openEquipment && inside ? (
         <Banner tone="warning" text={t('visit.equipmentOpen', { number: visit.openEquipment.number })} testID="visit-equipment-open" />

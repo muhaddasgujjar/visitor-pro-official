@@ -1,5 +1,6 @@
 /**
- * The audit log (B6, PRD FR-22 and UC-14): newest first, filtered by type, and exported as CSV.
+ * The audit log (B6, PRD FR-22 and UC-14): newest first, filtered by type, searched by words in the
+ * summary, actor or action and by a time window (W4), and exported as CSV with the same filters.
  *
  * Entries are append-only (the app role has no UPDATE or DELETE on audit_log). The list pages by a
  * cursor on (time, id), so entries written while someone scrolls do not shift the pages. Exporting
@@ -14,7 +15,7 @@ import {
   Query,
   Res,
 } from "@nestjs/common";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import type { Response } from "express";
 import { z } from "zod";
 
@@ -41,6 +42,10 @@ export const AUDIT_EXPORT_MAX = 50_000;
 
 const query = z.object({
   type: z.string().max(20).optional(),
+  q: z.string().max(100).optional(),
+  /** Times (ISO 8601): from <= at < to. */
+  from: z.string().max(40).optional(),
+  to: z.string().max(40).optional(),
   cursor: z.string().max(200).optional(),
   limit: z.unknown().optional(),
 });
@@ -68,6 +73,24 @@ function decodeCursor(raw: string): Cursor {
 
 import { csvCell } from "../common/csv";
 
+/** The filters shared by the list and the export, as SQL on audit_log a and users u. */
+function filterWhere(q: z.infer<typeof query>): SQL {
+  const bound = (v: string | undefined, name: string) => {
+    if (!v) return null;
+    const t = Date.parse(v);
+    if (!Number.isFinite(t)) throw err.validation(`${name} must be a date and time (ISO 8601)`);
+    return new Date(t);
+  };
+  const from = bound(q.from, "from");
+  const to = bound(q.to, "to");
+  const words = (q.q ?? "").trim().toLowerCase();
+  const like = `%${words.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  return sql`${q.type ? sql`and a.type = ${q.type}` : sql``}
+    ${from ? sql`and a.at >= ${from}` : sql``}
+    ${to ? sql`and a.at < ${to}` : sql``}
+    ${words ? sql`and (lower(a.summary) like ${like} or lower(coalesce(u.name, '')) like ${like} or lower(a.action) like ${like})` : sql``}`;
+}
+
 export { csvCell };
 
 @Injectable()
@@ -83,7 +106,7 @@ export class AuditService {
       select a.id, a.actor_id, coalesce(u.name, '') as actor_name, a.action, a.type, a.target_type, a.target_id, a.summary, a.at, a.at::text as at_text
       from audit_log a left join users u on u.id = a.actor_id
       where a.org_id = ${orgId}
-        ${q.type ? sql`and a.type = ${q.type}` : sql``}
+        ${filterWhere(q)}
         ${after ? sql`and (a.at, a.id) < (${after.at}::timestamptz, ${after.id}::uuid)` : sql``}
       order by a.at desc, a.id desc
       limit ${limit + 1}`);
@@ -105,7 +128,7 @@ export class AuditService {
     const { rows } = await tx.execute(sql`
       select a.id, a.actor_id, coalesce(u.name, '') as actor_name, a.action, a.type, a.target_type, a.target_id, a.summary, a.at
       from audit_log a left join users u on u.id = a.actor_id
-      where a.org_id = ${orgId} ${q.type ? sql`and a.type = ${q.type}` : sql``}
+      where a.org_id = ${orgId} ${filterWhere(q)}
       order by a.at desc, a.id desc
       limit ${AUDIT_EXPORT_MAX}`);
     const lines = rows
@@ -134,13 +157,19 @@ export class AuditService {
       type: "admin",
       targetType: "audit",
       targetId: q.type ?? "all",
-      summary: `${firstName(String(actor.rows[0]?.name ?? ""))} exported the audit log${q.type ? ` (${q.type})` : ""}: ${rows.length} entries`,
+      // Says which filters were on, never the search words (they can be a visitor's name).
+      summary: `${firstName(String(actor.rows[0]?.name ?? ""))} exported the audit log${exportFilters(q)}: ${rows.length} entries`,
     });
     return [
       "at,actor,action,type,target_type,target_id,summary",
       ...lines,
     ].join("\n");
   }
+}
+
+function exportFilters(q: z.infer<typeof query>): string {
+  const parts = [q.type, q.q?.trim() ? "search" : null, q.from || q.to ? "dates" : null].filter(Boolean);
+  return parts.length ? ` (${parts.join(", ")})` : "";
 }
 
 function toEntry(r: Record<string, unknown>): AuditEntry {

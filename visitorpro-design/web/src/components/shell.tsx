@@ -51,6 +51,18 @@ const ICON_PATHS: Record<NavIcon, ReactNode> = {
       <path d="M5 20c0-3.9 3.1-6.5 7-6.5s7 2.6 7 6.5" />
     </>
   ),
+  chart: (
+    <>
+      <path d="M4 20h16" />
+      <path d="M7 16v-5M12 16V6M17 16v-8" />
+    </>
+  ),
+  log: (
+    <>
+      <path d="M6 3h9l4 4v14H6z" />
+      <path d="M14 3v5h5M9 12h7M9 16h7" />
+    </>
+  ),
   calendar: (
     <>
       <rect x="3" y="5" width="18" height="16" rx="2" />

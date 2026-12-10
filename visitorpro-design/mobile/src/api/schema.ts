@@ -41,6 +41,12 @@ export type ErrorCode =
   | 'rate_limited'
   | 'already_checked_in'
   | 'already_checked_out'
+  | 'account_exists'
+  | 'identity_taken'
+  | 'invalid_google_token'
+  | 'google_email_unverified'
+  | 'google_not_configured'
+  | 'google_unavailable'
   | 'unknown';
 
 /** Every error body is {code, message}; the app maps code to a friendly sentence. */
@@ -72,6 +78,9 @@ export type ForgotPasswordInput = { email: string };
 export type ResetPasswordInput = { token: string; newPassword: string };
 export type AuthTokens = { accessToken: string; refreshToken: string; expiresIn: number };
 export type AuthResponse = { user: User; tokens: AuthTokens };
+/** Sign in with Google (POST /auth/google); created: a new account was made, onboarding comes next. */
+export type GoogleSignInInput = { idToken: string };
+export type GoogleAuthResponse = AuthResponse & { created: boolean };
 export type SignupInput = { username: string; email: string; password: string; name: string; phone?: string };
 export type LoginInput = { username: string; password: string };
 
@@ -519,6 +528,14 @@ export type Report = {
 };
 export type AuditType = 'id_access' | 'passes' | 'admin';
 export type AuditEntry = { id: string; actorId: string; actorName: string; action: string; type: AuditType; targetType: string; targetId: string; summary: string; at: ISODateTime };
+/** W4: audit search. q matches the summary, the actor's name or the action; from <= at < to (ISO times). */
+export type AuditFilters = { type?: AuditType; q?: string; from?: ISODateTime; to?: ISODateTime };
+/**
+ * W4: a scheduled report email. Recipients are user ids of active admins. Sent at 07:00 (server time
+ * zone) after the period closes: daily each morning, weekly on Mondays, monthly on the 1st.
+ */
+export type ReportSchedule = { range: ReportRange; enabled: boolean; recipients: string[]; nextRunAt: ISODateTime | null; lastSentAt: ISODateTime | null };
+export type UpdateReportScheduleInput = { enabled: boolean; recipients: string[] };
 export type ExportResponse = { url: string; expiresIn: number };
 export type UploadPurpose = 'id_image' | 'visitor_photo' | 'equipment_entry' | 'equipment_return' | 'avatar';
 export type SignUploadInput = { purpose: UploadPurpose; contentType: 'image/jpeg' | 'image/png' };

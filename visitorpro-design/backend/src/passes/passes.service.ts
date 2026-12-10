@@ -7,6 +7,8 @@
  */
 import { randomInt, randomUUID } from 'node:crypto';
 
+import QRCode from 'qrcode';
+
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -23,11 +25,14 @@ import { KeysService } from '../keys/keys.service';
 import { findVisits, toVisit, type Visit } from '../visits/visits.sql';
 import { VisitsService } from '../visits/visits.service';
 import { Messenger, type Sent, type ShareMessage } from './messenger';
-import { passEmail, passEmailText, type PassEmail } from './pass-email';
+import { passCardGoneHtml, passCardHtml, passCardToken, passCardUrl, readPassCardToken } from './pass-card';
+import { passEmail, type PassEmail } from './pass-email';
+import { passMessage, type VisitorText } from './pass-message';
 import {
   channels,
   filterWhere,
   findPasses,
+  SENDABLE_VISITS,
   issuePass,
   newestFirst,
   passFilters,
@@ -268,7 +273,7 @@ export class PassesService {
     const p = await this.find(tx, orgId, passId, true);
     const { channel } = parse(resendInput, body);
     if (!isChannel(channel)) throw err.validation('Channel must be whatsapp, sms or email');
-    if (p.status !== 'active' || p.visitStoredStatus !== 'expected') throw err.conflict('Only a pass that has not been used can be sent again');
+    if (p.status !== 'active' || !SENDABLE_VISITS.includes(p.visitStoredStatus)) throw err.conflict('Only a pass that is still in use can be sent');
     if (!resendChannelsOf(p.visitStoredStatus, p.email).includes(channel)) throw err.validation('There is no email address for this visitor');
     const code = await this.freshCode(tx, orgId);
     await tx.execute(sql`update passes set one_time_code_hash = ${this.keys.passCodeHash(orgId, code)} where org_id = ${orgId} and id = ${p.id}`);
@@ -327,7 +332,7 @@ export class PassesService {
     passId: string,
     channel: Channel,
     to: { phone: string; email: string | null },
-    text: string,
+    text: string | VisitorText,
     email: PassEmail | null = null,
   ): Promise<Sent> {
     const sent = await this.messenger.send(tx, orgId, channel, to, text, passId, email);
@@ -335,8 +340,8 @@ export class PassesService {
     return sent;
   }
 
-  /** The invite: plain text for WhatsApp and SMS, and the HTML card with the QR code for email. */
-  private async inviteMessage(tx: Tx, orgId: string, p: PassRow, code: string): Promise<{ text: string; email: PassEmail }> {
+  /** The invite: the WhatsApp and SMS forms (with the QR card link), and the HTML card with the QR code for email. */
+  private async inviteMessage(tx: Tx, orgId: string, p: PassRow, code: string, lead?: string): Promise<{ text: VisitorText; email: PassEmail }> {
     const input = {
       orgName: await this.orgName(tx, orgId),
       visitorName: p.visitorName,
@@ -349,11 +354,51 @@ export class PassesService {
       purpose: p.purpose,
       timeZone: this.env.APP_TIMEZONE,
     };
-    return { text: passEmailText(input), email: passEmail(input, p.qrToken) };
+    const link = this.env.PUBLIC_API_URL ? passCardUrl(this.env.PUBLIC_API_URL, passCardToken(this.env.JWT_SECRET, orgId, p.id)) : null;
+    return { text: passMessage({ ...input, link, lead }), email: passEmail(input, p.qrToken) };
+  }
+
+  /** Sends a pass just issued with a code (an approved request) by WhatsApp, in the usual format. */
+  async sendIssued(tx: Tx, orgId: string, passId: string, code: string, phone: string, lead: string): Promise<Sent> {
+    const { text } = await this.inviteMessage(tx, orgId, await this.find(tx, orgId, passId), code, lead);
+    return this.deliver(tx, orgId, passId, 'whatsapp', { phone, email: null }, text);
+  }
+
+  // ----- the public pass card (WhatsApp and SMS links) -----
+
+  /** The card page, or null when the token is not ours; a used, revoked or expired pass gets the "no longer valid" page. */
+  async passCard(token: string): Promise<string | null> {
+    const found = await this.cardPass(token);
+    if (!found) return null;
+    const { orgId, p } = found;
+    if (!p) return passCardGoneHtml();
+    const base = this.env.PUBLIC_API_URL ?? '';
+    return passCardHtml(
+      { orgName: found.orgName, visitorName: p.visitorName, number: p.number, validFrom: p.validFrom, validTo: p.validTo, siteName: p.siteName, hostName: p.hostName, timeZone: this.env.APP_TIMEZONE },
+      `${passCardUrl(base, passCardToken(this.env.JWT_SECRET, orgId, p.id))}/qr.png`,
+    );
+  }
+
+  /** The QR PNG of a card, or null (unknown token, or the pass is no longer usable). */
+  async passCardQr(token: string): Promise<Buffer | null> {
+    const found = await this.cardPass(token);
+    if (!found?.p) return null;
+    return QRCode.toBuffer(found.p.qrToken, { type: 'png', width: 600, margin: 2, errorCorrectionLevel: 'M' });
+  }
+
+  private async cardPass(token: string): Promise<{ orgId: string; orgName: string; p: PassRow | null } | null> {
+    const ids = readPassCardToken(this.env.JWT_SECRET, token);
+    if (!ids) return null;
+    return this.db.withScope({ orgId: ids.orgId }, async (tx) => {
+      const [p] = await findPasses(tx, ids.orgId, sql`x.id = ${ids.passId}`);
+      if (!p) return null;
+      const usable = p.status === 'active' && SENDABLE_VISITS.includes(p.visitStoredStatus);
+      return { orgId: ids.orgId, orgName: await this.orgName(tx, ids.orgId), p: usable ? p : null };
+    });
   }
 
   /** A message to a visitor about no pass in particular (a declined request). */
-  messageVisitor(tx: Tx, orgId: string, channel: Channel, to: { phone: string; email: string | null }, text: string): Promise<Sent> {
+  messageVisitor(tx: Tx, orgId: string, channel: Channel, to: { phone: string; email: string | null }, text: string | VisitorText): Promise<Sent> {
     return this.messenger.send(tx, orgId, channel, to, text);
   }
 

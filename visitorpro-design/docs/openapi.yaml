@@ -251,7 +251,60 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
 
+  /auth/google:
+    post:
+      tags: [Auth]
+      operationId: signInWithGoogle
+      x-milestone: SSO
+      security: []
+      description: |
+        Sign in with a Google ID token from Google's sign-in on the phone (its audience must be one of
+        the server's GOOGLE_CLIENT_IDS). A Google account already connected signs in to its account. A
+        new one makes an account (created: true; the app goes on to onboarding); its username comes
+        from the email and it has no password until one is set with "Forgot password". 409
+        `account_exists` when an account already has the email (the owner connects Google from their
+        profile instead: POST /me/google); 400 `google_email_unverified`; 401 `invalid_google_token`;
+        403 `member_disabled`; 503 `google_not_configured` or `google_unavailable`.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoogleSignInInput' }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GoogleAuthResponse' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
   # ---------------- Profile ----------------
+  /me/google:
+    post:
+      tags: [Profile]
+      operationId: connectGoogle
+      x-milestone: SSO
+      description: |
+        Connects a Google account to the signed-in user, so they can sign in with Google from then on.
+        Connecting the same one again is fine. 409 `identity_taken` when it belongs to another account.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoogleSignInInput' }
+      responses:
+        '204': { description: Connected }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /me:
     get:
       tags: [Profile]
@@ -1069,6 +1122,75 @@ paths:
               schema: { $ref: '#/components/schemas/ResendPassResponse' }
         default: { $ref: '#/components/responses/Error' }
 
+  /reset-password:
+    get:
+      tags: [Auth]
+      operationId: resetPasswordPage
+      x-milestone: CARD
+      security: []
+      summary: The https page the password-reset email's button opens; it hands the token to the app
+      description: >
+        Mail apps do not open visitorpro:// links, so the email links here (when PUBLIC_API_URL is set)
+        and this page opens visitorpro://reset-password?token=... . It does not use or check the token.
+        Limited per IP (30 per 15 minutes).
+      parameters:
+        - { name: token, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The page
+          content:
+            text/html:
+              schema: { type: string }
+        '404':
+          description: Not a reset token
+          content:
+            text/plain:
+              schema: { type: string }
+
+  /p/{cardToken}:
+    parameters: [{ $ref: '#/components/parameters/CardTokenPath' }]
+    get:
+      tags: [Passes]
+      operationId: passCardPage
+      x-milestone: CARD
+      security: []
+      summary: The pass card page with the QR code, linked from WhatsApp and SMS pass messages (when PUBLIC_API_URL is set)
+      description: >
+        The token names the organization and the pass and is signed by the server; the QR token never
+        appears in the URL. A pass that was used, revoked or has expired shows a "no longer valid" page.
+        Limited per IP (120 per 10 minutes).
+      responses:
+        '200':
+          description: The card, or the "no longer valid" page
+          content:
+            text/html:
+              schema: { type: string }
+        '404':
+          description: Not a token this server signed
+          content:
+            text/html:
+              schema: { type: string }
+
+  /p/{cardToken}/qr.png:
+    parameters: [{ $ref: '#/components/parameters/CardTokenPath' }]
+    get:
+      tags: [Passes]
+      operationId: passCardQr
+      x-milestone: CARD
+      security: []
+      summary: The pass card's QR code as a PNG (also the link preview image)
+      responses:
+        '200':
+          description: QR code
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+        '404':
+          description: Unknown token, or the pass is no longer usable
+          content:
+            text/plain:
+              schema: { type: string }
+
   # ---------------- Requests, alerts, devices, watchlist, emergency (B4) ----------------
   /requests:
     get:
@@ -1502,6 +1624,53 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ExportResponse' }
         default: { $ref: '#/components/responses/Error' }
+  /reports/schedules:
+    get:
+      tags: [Reports]
+      operationId: listReportSchedules
+      x-milestone: W4
+      x-permission: reports.view
+      description: |
+        The three report emails (daily, weekly, monthly), in that order; a range never saved is off
+        with no recipients. Each enabled schedule is sent at 07:00 on the server's time zone after
+        its period closes (daily every morning for yesterday, weekly on Mondays, monthly on the 1st).
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+      responses:
+        '200':
+          description: The schedules
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ReportSchedule' } }
+        default: { $ref: '#/components/responses/Error' }
+  /reports/schedules/{range}:
+    put:
+      tags: [Reports]
+      operationId: putReportSchedule
+      x-milestone: W4
+      x-permission: reports.view
+      description: |
+        Turns a report email on or off and sets who gets it: active admins of the organization only
+        (400 otherwise), at least one when on, at most ten. Writes `report.schedule`.
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+        - name: range
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/ReportRange' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateReportScheduleInput' }
+      responses:
+        '200':
+          description: The schedule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportSchedule' }
+        default: { $ref: '#/components/responses/Error' }
   /audit:
     get:
       tags: [Audit]
@@ -1515,6 +1684,18 @@ paths:
         - name: type
           in: query
           schema: { $ref: '#/components/schemas/AuditType' }
+        - name: q
+          in: query
+          description: Words in the summary, the actor's name or the action (W4).
+          schema: { type: string, maxLength: 100 }
+        - name: from
+          in: query
+          description: Entries at or after this time (W4).
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          description: Entries before this time (W4).
+          schema: { type: string, format: date-time }
       responses:
         '200':
           description: Audit entries, newest first
@@ -1533,6 +1714,18 @@ paths:
         - name: type
           in: query
           schema: { $ref: '#/components/schemas/AuditType' }
+        - name: q
+          in: query
+          description: Words in the summary, the actor's name or the action (W4).
+          schema: { type: string, maxLength: 100 }
+        - name: from
+          in: query
+          description: Entries at or after this time (W4).
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          description: Entries before this time (W4).
+          schema: { type: string, format: date-time }
       responses:
         '200':
           description: CSV
@@ -1650,6 +1843,11 @@ components:
       in: path
       required: true
       schema: { type: string }
+    CardTokenPath:
+      name: cardToken
+      in: path
+      required: true
+      schema: { type: string }
 
   responses:
     Error:
@@ -1667,7 +1865,8 @@ components:
         member_disabled, watchlist_match, consent_required, id_required, photo_required,
         equipment_photo_required, note_required, visitor_on_site, wrong_password, equipment_open,
         pass_revoked, emergency_ended, invalid_reset_link, rate_limited, already_checked_in,
-        already_checked_out, unknown]
+        already_checked_out, account_exists, identity_taken, invalid_google_token, google_email_unverified,
+        google_not_configured, google_unavailable, unknown]
     ErrorBody:
       type: object
       required: [code, message]
@@ -1686,7 +1885,7 @@ components:
         redis: { type: string, enum: [up, down] }
       unevaluatedProperties: false
     Role: { type: string, enum: [admin, staff, guard] }
-    OrgType: { type: string, enum: [office, hotel, hospital, school, factory, warehouse, residential, events] }
+    OrgType: { type: string, enum: [office, hotel, hospital, school, university, factory, warehouse, residential, events] }
     OrgSize: { type: string, enum: ['1-10', '11-50', '51-200', '200+'] }
     PhotoPolicy: { type: string, enum: [off, optional, required] }
     RetentionDays: { type: integer, enum: [30, 90, 180, 365] }
@@ -1739,6 +1938,20 @@ components:
       properties:
         user: { $ref: '#/components/schemas/User' }
         tokens: { $ref: '#/components/schemas/AuthTokens' }
+      unevaluatedProperties: false
+    GoogleSignInInput:
+      type: object
+      required: [idToken]
+      properties:
+        idToken: { type: string, maxLength: 4096 }
+      unevaluatedProperties: false
+    GoogleAuthResponse:
+      type: object
+      required: [user, tokens, created]
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        tokens: { $ref: '#/components/schemas/AuthTokens' }
+        created: { type: boolean, description: A new account was made; the app goes on to onboarding. }
       unevaluatedProperties: false
     ChangePasswordInput:
       type: object
@@ -2677,6 +2890,23 @@ components:
         targetId: { type: string }
         summary: { type: string }
         at: { $ref: '#/components/schemas/DateTime' }
+    ReportSchedule:
+      type: object
+      unevaluatedProperties: false
+      required: [range, enabled, recipients, nextRunAt, lastSentAt]
+      properties:
+        range: { $ref: '#/components/schemas/ReportRange' }
+        enabled: { type: boolean }
+        recipients: { type: array, items: { type: string, format: uuid }, description: User ids of the admins who get it }
+        nextRunAt: { type: [string, 'null'], format: date-time }
+        lastSentAt: { type: [string, 'null'], format: date-time }
+    UpdateReportScheduleInput:
+      type: object
+      unevaluatedProperties: false
+      required: [enabled, recipients]
+      properties:
+        enabled: { type: boolean }
+        recipients: { type: array, maxItems: 10, items: { type: string, format: uuid } }
     AuditPage:
       type: object
       unevaluatedProperties: false

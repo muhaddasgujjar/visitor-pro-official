@@ -5,6 +5,7 @@ import { ENV, type Env } from '../config/env';
 import type { Tx } from '../db/db.service';
 import { failsWhatsAppInTests } from '../delivery/transport';
 import type { PassEmail } from './pass-email';
+import type { VisitorText } from './pass-message';
 import type { Channel } from './passes.sql';
 
 /** A message the staff member's own phone sends (PHONE_MESSAGES=device). Holds the one-time code: never logged or stored. */
@@ -36,18 +37,22 @@ export class Messenger {
     orgId: string,
     channel: Channel,
     to: { phone: string; email: string | null },
-    text: string,
+    text: string | VisitorText,
     passId: string | null = null,
     email: PassEmail | null = null,
   ): Promise<Sent> {
+    const forms: VisitorText = typeof text === 'string' ? { whatsapp: text, sms: text } : text;
     if (channel !== 'email' && this.env.PHONE_MESSAGES === 'device') {
-      return { via: channel, share: { channel, phone: to.phone.replace(/\s/g, ''), text } };
+      return { via: channel, share: { channel, phone: to.phone.replace(/\s/g, ''), text: forms[channel] } };
     }
     const used: Channel = channel === 'whatsapp' && this.env.MAIL_TRANSPORT !== 'live' && failsWhatsAppInTests(to.phone) ? 'sms' : channel;
     const recipient = used === 'email' ? (to.email ?? '') : to.phone;
+    // Email's plain-text part is the SMS form; WhatsApp keeps the SMS form for its fallback.
+    const body = used === 'whatsapp' ? forms.whatsapp : forms.sms;
+    const data = used === 'email' && email ? { email } : used === 'whatsapp' && forms.sms !== forms.whatsapp ? { smsText: forms.sms } : {};
     await tx.execute(sql`
       insert into outbox (org_id, kind, channel, recipient, body, pass_id, data)
-      values (${orgId}, 'message', ${used}, ${recipient}, ${text}, ${passId}, ${JSON.stringify(used === 'email' && email ? { email } : {})}::jsonb)`);
+      values (${orgId}, 'message', ${used}, ${recipient}, ${body}, ${passId}, ${JSON.stringify(data)}::jsonb)`);
     return { via: used, share: null };
   }
 }

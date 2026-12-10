@@ -8,16 +8,18 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { friendlyMessage, isApiError, usingMockApi } from '@/api';
 import { loadMockServer } from '@/api/mockServer';
 import { FormInput } from '@/components/form/FormInput';
-import { Banner, Button, Checkbox, Screen, Text } from '@/components/ui';
+import { Banner, Button, Checkbox, Text } from '@/components/ui';
 import { t } from '@/i18n';
 import { canOpen, setPendingHref, useDeepLinkStore } from '@/lib/deepLink';
 import { useIsOffline } from '@/lib/network';
 import { useSessionStore } from '@/store/session';
 import { spacing } from '@/theme';
 
-import { BrandMark } from './AuthHeader';
+import { AuthLayout } from './AuthLayout';
+import { GoogleButton, OrDivider } from './AuthButtons';
 import { loginSchema, type LoginValues } from './forms';
 import { signIn } from './session';
+import { useGoogleSignIn } from './useGoogleSignIn';
 
 function loginError(error: unknown): string {
   if (isApiError(error)) {
@@ -46,45 +48,33 @@ export function LoginScreen() {
       }
     },
   });
+  const google = useGoogleSignIn(keep);
   const submit = () => void handleSubmit((v) => login.mutate(v))();
   const locked = isApiError(login.error) && login.error.code === 'locked_out';
 
-  const notice = login.error ? null : reason === 'disabled' ? t('login.disabled') : reason === 'expired' ? t('login.expired') : null;
+  const busy = login.isPending || google.isPending;
+  const notice = login.error || google.error ? null : reason === 'disabled' ? t('login.disabled') : reason === 'expired' ? t('login.expired') : null;
 
   return (
-    <Screen
+    <AuthLayout
+      mode="login"
+      shakeKey={login.failureCount + google.failureCount}
       testID="login-screen"
+      title={t('login.title')}
+      subtitle={t('login.subtitle')}
       onBack={canGoBack ? () => router.back() : undefined}
       offlineMessage={t('states.offlineForm')}
       footer={
         <>
-          <Button
-            label={t('login.submit')}
-            loading={login.isPending}
-            disabled={offline || login.isPending}
-            onPress={submit}
-            testID="login-submit"
-          />
-          <View style={styles.row}>
-            <Text variant="bodySmall" color="muted">
-              {t('login.noAccount')}
-            </Text>
-            <Button label={t('login.register')} variant="line" size="medium" fullWidth={false} onPress={() => router.replace('/signup')} />
-          </View>
+          <Button label={t('login.submit')} loading={login.isPending} disabled={offline || busy} onPress={submit} testID="login-submit" />
+          <OrDivider label={t('auth.orContinue')} />
+          <GoogleButton label={t('google.continue')} onPress={() => google.mutate()} loading={google.isPending} disabled={offline || busy} testID="login-google" />
         </>
       }
     >
-      <BrandMark size={44} />
-      <View style={styles.heading}>
-        <Text variant="display" accessibilityRole="header">
-          {t('login.title')}
-        </Text>
-        <Text variant="body" color="muted">
-          {t('login.subtitle')}
-        </Text>
-      </View>
       {notice ? <Banner tone="warning" text={notice} testID="login-notice" /> : null}
       {login.error ? <Banner tone="danger" icon={locked ? 'lock' : undefined} text={loginError(login.error)} testID="login-error" /> : null}
+      {google.error ? <Banner tone="danger" text={friendlyMessage(google.error)} testID="login-google-error" /> : null}
       <FormInput
         control={control}
         name="username"
@@ -122,13 +112,11 @@ export function LoginScreen() {
           {t('login.demoHint', { password: loadMockServer().MOCK_PASSWORD })}
         </Text>
       ) : null}
-    </Screen>
+    </AuthLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  heading: { gap: spacing.xs },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   link: { minHeight: 44, justifyContent: 'center' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, flexWrap: 'wrap' },
 });

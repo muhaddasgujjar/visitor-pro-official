@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomUUID, sign as cryptoSign } from 'node:crypto';
 
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -10,6 +10,7 @@ import request from 'supertest';
 
 import { createApp } from '../src/app';
 import { AuthService, type AuthResponse } from '../src/auth/auth.service';
+import { GoogleVerifier } from '../src/auth/google';
 import { Mailer } from '../src/auth/mailer';
 import { loadEnv } from '../src/config/env';
 import { MemoryTransport, TRANSPORT, type PushData } from '../src/delivery/transport';
@@ -78,7 +79,9 @@ export function assertContract(method: string, path: string, status: number, bod
     }
     return;
   }
-  const media = (content['application/json'] ?? content['text/csv']) as Json;
+  const media = (content['application/json'] ?? content['text/csv']) as Json | undefined;
+  // HTML pages and images (the pass card): the documented content type is the contract.
+  if (!media) return;
   if (contentType && content['application/json'] && !contentType.includes('application/json')) {
     throw new Error(`${method} ${found.template} ${status}: expected JSON, got ${contentType}`);
   }
@@ -103,7 +106,7 @@ export type Call = {
 export type TestApp = {
   app: NestExpressApplication;
   mailer: Mailer;
-  call: (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, opts?: Call) => Promise<request.Response>;
+  call: (method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, opts?: Call) => Promise<request.Response>;
   signIn: (username: string, password?: string) => Promise<AuthResponse>;
   /** The background worker, in this process (its schedule is not started: tests call drain). */
   worker: INestApplicationContext;
@@ -221,4 +224,25 @@ export async function asTenant<T>(scope: { userId?: string; orgId?: string }, fn
 /** Expects a statement to fail with a Postgres error code (42501 permission denied / RLS, 23503 FK). */
 export async function expectPgError(promise: Promise<unknown>, code: string) {
   await expect(promise).rejects.toMatchObject({ code });
+}
+
+// ----- Google sign-in -----
+
+const googleKey = generateKeyPairSync('rsa', { modulusLength: 2048 });
+export const GOOGLE_TEST_CLIENT = 'test-client.apps.googleusercontent.com';
+
+/**
+ * A Google ID token signed with a test key, which the app's verifier is set to trust. Claims can be
+ * overridden (aud, exp, email_verified…) to test the checks.
+ */
+export function googleToken(t: TestApp, claims: Record<string, unknown> = {}, kid = 'test-kid'): string {
+  t.app.get(GoogleVerifier).keys = async (k) => (k === 'test-kid' ? googleKey.publicKey : null);
+  const now = Math.floor(Date.now() / 1000);
+  const body = {
+    iss: 'https://accounts.google.com', aud: GOOGLE_TEST_CLIENT, sub: `g-${randomUUID()}`, email: `${uniqueName('g')}@gmail.com`,
+    email_verified: true, name: 'Gul Google', iat: now, exp: now + 3600, ...claims,
+  };
+  const enc = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const head = `${enc({ alg: 'RS256', kid, typ: 'JWT' })}.${enc(body)}`;
+  return `${head}.${cryptoSign('RSA-SHA256', Buffer.from(head), googleKey.privateKey).toString('base64url')}`;
 }

@@ -11,13 +11,13 @@ const { extractPlaybooks } = require('../../../../scripts/extract-playbooks');
 const canvasPath = path.resolve(__dirname, '../../../../../design/canvas/Main.dc.html');
 
 describe('organization-type playbooks (PRD section 6)', () => {
-  it('has exactly the eight organization types', () => {
+  it('has exactly the nine organization types', () => {
     expect(Object.keys(PLAYBOOKS).sort()).toEqual([...orgTypes].sort());
   });
 
   it('matches the PRD scenario counts', () => {
     const counts = Object.fromEntries(orgTypes.map((t) => [t, PLAYBOOKS[t].scenarios.length]));
-    expect(counts).toEqual({ office: 6, hotel: 5, hospital: 6, school: 6, factory: 5, warehouse: 5, residential: 5, events: 4 });
+    expect(counts).toEqual({ office: 6, hotel: 5, hospital: 6, school: 6, university: 6, factory: 5, warehouse: 5, residential: 5, events: 4 });
   });
 
   it('uses the organization-type colours from the tokens', () => {

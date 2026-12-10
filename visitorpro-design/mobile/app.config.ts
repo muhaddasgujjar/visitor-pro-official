@@ -9,8 +9,12 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * - API_CERT_PINS: comma-separated base64 SHA-256 SPKI hashes of the issuing CA and a backup (2 or more)
  * - API_CERT_PINS_EXPIRE: optional YYYY-MM-DD after which Android stops enforcing the pins
  * - EXPO_PUBLIC_SENTRY_DSN: optional crash reporting
+ * - Google sign-in (optional; without it the button says it is not set up): EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID
+ *   (the Web OAuth client; also in the API's GOOGLE_CLIENT_IDS), EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID and
+ *   GOOGLE_IOS_URL_SCHEME (the iOS client ID reversed: com.googleusercontent.apps.<id>), which adds
+ *   the native sign-in module's config plugin. Expo Go cannot run it; a development build can.
  */
-type BuildEnv = Partial<Record<'EXPO_PUBLIC_APP_ENV' | 'EXPO_PUBLIC_API_URL' | 'API_CERT_PINS' | 'API_CERT_PINS_EXPIRE', string>>;
+type BuildEnv = Partial<Record<'EXPO_PUBLIC_APP_ENV' | 'EXPO_PUBLIC_API_URL' | 'API_CERT_PINS' | 'API_CERT_PINS_EXPIRE' | 'GOOGLE_IOS_URL_SCHEME', string>>;
 
 export function buildConfig(config: ExpoConfig, env: BuildEnv): ExpoConfig {
   const appEnv = env.EXPO_PUBLIC_APP_ENV ?? 'development';
@@ -26,6 +30,9 @@ export function buildConfig(config: ExpoConfig, env: BuildEnv): ExpoConfig {
   const plugins = [...(config.plugins ?? [])];
   if (apiUrl && pins.length > 0) {
     plugins.push(['./plugins/withCertificatePinning', { host: new URL(apiUrl).hostname, pins, expiration: env.API_CERT_PINS_EXPIRE }]);
+  }
+  if (env.GOOGLE_IOS_URL_SCHEME) {
+    plugins.push(['@react-native-google-signin/google-signin', { iosUrlScheme: env.GOOGLE_IOS_URL_SCHEME }]);
   }
   return {
     ...config,

@@ -1,11 +1,38 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 
-import { CODE_LOOKUP_LIMIT, OrgScoped, RateLimit, Requires } from '../common/decorators';
+import { CODE_LOOKUP_LIMIT, OrgScoped, Public, RateLimit, Requires, type RateLimitSpec } from '../common/decorators';
 import { PassesService } from './passes.service';
+
+/** The pass card page and its QR, opened by visitors from WhatsApp and SMS links: per IP, generous for link previews. */
+const PASS_CARD_LIMIT: RateLimitSpec = { name: 'pass-card', limit: 120, windowSeconds: 600 };
 
 @Controller()
 export class PassesController {
   constructor(@Inject(PassesService) private readonly passes: PassesService) {}
+
+  @Public()
+  @RateLimit(PASS_CARD_LIMIT)
+  @Get('p/:cardToken')
+  async card(@Param('cardToken') token: string, @Res() res: Response) {
+    const html = await this.passes.passCard(token);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.status(html ? 200 : 404).type('html').send(html ?? 'Not found');
+  }
+
+  @Public()
+  @RateLimit(PASS_CARD_LIMIT)
+  @Get('p/:cardToken/qr.png')
+  async cardQr(@Param('cardToken') token: string, @Res() res: Response) {
+    const png = await this.passes.passCardQr(token);
+    res.setHeader('Cache-Control', 'no-store');
+    if (!png) {
+      res.status(404).type('text').send('Not found');
+      return;
+    }
+    res.status(200).type('png').send(png);
+  }
 
   @Requires('visitor.register')
   @Post('invites')

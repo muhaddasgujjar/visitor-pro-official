@@ -21,7 +21,7 @@ import { sha256Hex } from '@/lib/sha256';
 import { isValidCnic, isValidMobile, isValidPlate, maskIdNumber, normalizePlate } from '@/lib/validation';
 
 import { decryptId, encryptId, hashId as hashDriverId } from './crypto';
-import { db, nextId, type DbAlert, type DbEquipment, type DbPass, type DbUser, type DbVisit } from './db';
+import { db, nextId, type DbAlert, type DbAudit, type DbEquipment, type DbPass, type DbUser, type DbVisit } from './db';
 import { pushTransport } from './push';
 import { hrefForTarget } from '@/lib/alertLinks';
 
@@ -392,9 +392,12 @@ function passItem(p: DbPass): S.PassListItem {
 
 const CHANNEL_NAME: Record<S.InviteChannel, string> = { whatsapp: 'WhatsApp', sms: 'SMS', email: 'email' };
 
-/** Channels an invite can be resent by: the phone always, email when the visitor gave an address. */
+/** Visits whose pass can still be sent: expected (invites) and on site (walk-ins keep the pass to leave). */
+const sendable = (v: DbVisit | undefined): v is DbVisit => !!v && (v.status === 'expected' || v.status === 'on_site');
+
+/** Channels a pass can be sent by: the phone always, email when the visitor gave an address. */
 function resendChannels(v: DbVisit | undefined): S.InviteChannel[] {
-  if (!v || v.status !== 'expected') return [];
+  if (!sendable(v)) return [];
   return v.email ? ['whatsapp', 'sms', 'email'] : ['whatsapp', 'sms'];
 }
 
@@ -552,6 +555,47 @@ export function buildReport(orgId: string, range: S.ReportRange, now: Date): S.R
   };
 }
 
+const REPORT_RANGES: readonly S.ReportRange[] = ['daily', 'weekly', 'monthly'];
+
+function schedulesOf(orgId: string): S.ReportSchedule[] {
+  const saved = db.current.reportSchedules[orgId] ?? [];
+  return REPORT_RANGES.map((range) => saved.find((x) => x.range === range) ?? { range, enabled: false, recipients: [], nextRunAt: null, lastSentAt: null });
+}
+
+/** The next 07:00 (local) that starts a day, a week (Monday) or a month, as the API plans it. */
+export function nextReportRun(range: S.ReportRange, now: Date): Date {
+  const at = new Date(now.getFullYear(), now.getMonth(), range === 'monthly' ? 1 : now.getDate(), 7);
+  if (range === 'weekly') at.setDate(at.getDate() - ((at.getDay() + 6) % 7));
+  if (at > now) return at;
+  if (range === 'daily') at.setDate(at.getDate() + 1);
+  else if (range === 'weekly') at.setDate(at.getDate() + 7);
+  else at.setMonth(at.getMonth() + 1);
+  return at;
+}
+
+/** W4: the audit filters (type, words, time window) shared by the list and the export. */
+function auditRows(orgId: string, u: URL): DbAudit[] | Response {
+  const type = u.searchParams.get('type');
+  const words = (u.searchParams.get('q') ?? '').trim().toLowerCase();
+  const bound = (name: 'from' | 'to') => {
+    const raw = u.searchParams.get(name);
+    if (!raw) return null;
+    const t = Date.parse(raw);
+    return Number.isFinite(t) ? t : NaN;
+  };
+  const from = bound('from');
+  const to = bound('to');
+  if (Number.isNaN(from) || Number.isNaN(to)) return fail(400, 'validation', 'from and to must be dates and times (ISO 8601)');
+  return db.current.audit.filter(
+    (a) =>
+      a.orgId === orgId &&
+      (!type || a.type === type) &&
+      (from === null || Date.parse(a.at) >= from) &&
+      (to === null || Date.parse(a.at) < to) &&
+      (!words || [a.summary, a.actorName, a.action].some((x) => x.toLowerCase().includes(words))),
+  );
+}
+
 function countAdmins(orgId: string) {
   return db.current.memberships.filter((m) => m.orgId === orgId && m.role === 'admin' && m.active).length;
 }
@@ -631,6 +675,39 @@ export const handlers = [
       return json({ user: publicUser(user), tokens: issueTokens(user.id) } satisfies S.AuthResponse);
     }),
   ),
+
+  // Sign in with Google. The mock takes "mock-google:<email>" as the ID token (no Google here); like
+  // the server, it never takes over an account by its email.
+  http.post(url('/auth/google'), async ({ request }) =>
+    withIdempotency(request, publicScope(request), async () => {
+      const b = await readBody<S.GoogleSignInInput>(request);
+      const email = /^mock-google:([^@\s]+@[^@\s]+\.[^@\s]+)$/.exec(str(b.idToken))?.[1]?.toLowerCase();
+      if (!email) return fail(401, 'invalid_google_token', 'Google sign-in failed; try again');
+      const linked = db.current.users.find((u) => u.googleEmail === email);
+      if (linked) return json({ user: publicUser(linked), tokens: issueTokens(linked.id), created: false } satisfies S.GoogleAuthResponse);
+      if (db.current.users.some((u) => u.email === email)) {
+        return fail(409, 'account_exists', 'An account already uses this email. Log in with your username and password, then connect Google from your profile.');
+      }
+      let username = email.split('@')[0]!.replace(/[^a-z0-9._]/g, '').slice(0, 24).padEnd(3, '0');
+      while (db.current.users.some((u) => u.username === username)) username = `${username.slice(0, 24)}${Math.floor(100 + Math.random() * 900)}`;
+      const user: DbUser = { id: nextId('u'), username, email, name: email.split('@')[0]!, phone: null, avatarUrl: null, title: null, avatarPreset: null, password: `nopw-${Math.random()}`, failedLogins: 0, lockedUntil: null, googleEmail: email };
+      db.current.users.push(user);
+      return json({ user: publicUser(user), tokens: issueTokens(user.id), created: true } satisfies S.GoogleAuthResponse);
+    }),
+  ),
+
+  http.post(url('/me/google'), async ({ request }) => {
+    const me = authenticate(request);
+    if (me instanceof Response) return me;
+    return withIdempotency(request, me.id, async () => {
+      const b = await readBody<S.GoogleSignInInput>(request);
+      const email = /^mock-google:(.+)$/.exec(str(b.idToken))?.[1]?.toLowerCase();
+      if (!email) return fail(401, 'invalid_google_token', 'Google sign-in failed; try again');
+      if (db.current.users.some((u) => u.googleEmail === email && u.id !== me.id)) return fail(409, 'identity_taken', 'This Google account is connected to another VisitorPro account');
+      me.googleEmail = email;
+      return new HttpResponse(null, { status: 204 });
+    });
+  }),
 
   http.post(url('/auth/refresh'), async ({ request }) =>
     withIdempotency(request, publicScope(request), async () => {
@@ -1226,7 +1303,7 @@ export const handlers = [
     const v = db.current.visits.find((x) => x.id === p.visitId);
     const channel = (body as Partial<S.ResendPassInput>).channel;
     if (channel !== 'whatsapp' && channel !== 'sms' && channel !== 'email') return fail(400, 'validation', 'Channel must be whatsapp, sms or email');
-    if (!v || effectiveStatus(p) !== 'active' || v.status !== 'expected') return fail(409, 'conflict', 'Only a pass that has not been used can be sent again');
+    if (!v || effectiveStatus(p) !== 'active' || !sendable(v)) return fail(409, 'conflict', 'Only a pass that is still in use can be sent');
     if (!resendChannels(v).includes(channel)) return fail(400, 'validation', 'There is no email address for this visitor');
     const phone = v.visitor.phone.replace(/\s/g, '');
     // UC-06: a failed WhatsApp delivery falls back to SMS (numbers ending 0000 simulate it).
@@ -1651,15 +1728,44 @@ export const handlers = [
     json({ url: `${MOCK_API_BASE}/files/reports%2F${u.searchParams.get('range') ?? 'daily'}.pdf?sig=mock`, expiresIn: 60 } satisfies S.ExportResponse),
   )),
 
+  // W4: scheduled report emails. The mock sends nothing; it keeps the schedule and its next time.
+  http.get(url('/reports/schedules'), orgRoute({ action: 'reports.view' }, ({ org }) => json(schedulesOf(org.id)))),
+
+  http.put(url('/reports/schedules/:range'), orgRoute({ action: 'reports.view' }, ({ org, params, body, user }) => {
+    const range = param(params, 'range') as S.ReportRange;
+    if (!REPORT_RANGES.includes(range)) return fail(404, 'not_found', 'No such report range');
+    const b = body as Partial<S.UpdateReportScheduleInput>;
+    if (typeof b.enabled !== 'boolean' || !Array.isArray(b.recipients)) return fail(400, 'validation', 'Say whether the schedule is on and who gets it');
+    const ids = [...new Set(b.recipients.map(String))];
+    if (ids.length > 10) return fail(400, 'validation', 'At most 10 recipients');
+    if (b.enabled && ids.length === 0) return fail(400, 'validation', 'Choose at least one person to send the report to');
+    const admins = new Set(db.current.memberships.filter((m) => m.orgId === org.id && m.active && m.role === 'admin').map((m) => m.userId));
+    if (ids.some((x) => !admins.has(x))) return fail(400, 'validation', 'Reports can only go to active admins of this organization');
+    const list = schedulesOf(org.id);
+    const current = list.find((x) => x.range === range)!;
+    const next: S.ReportSchedule = {
+      ...current,
+      enabled: b.enabled,
+      recipients: ids,
+      nextRunAt: b.enabled ? (current.nextRunAt ?? nextReportRun(range, new Date()).toISOString()) : null,
+    };
+    db.current.reportSchedules[org.id] = list.map((x) => (x.range === range ? next : x));
+    const who = firstName(user.name);
+    audit(org.id, user, 'report.schedule', 'admin', 'report', range,
+      b.enabled ? `${who} set the ${range} report email to ${ids.length} ${ids.length === 1 ? 'person' : 'people'}` : `${who} turned off the ${range} report email`);
+    return json(next);
+  })),
+
   // ----- Audit -----
   http.get(url('/audit'), orgRoute({ action: 'audit.read' }, ({ org, url: u }) => {
-    const type = u.searchParams.get('type');
-    return json(paginate(db.current.audit.filter((a) => a.orgId === org.id && (!type || a.type === type)).map(({ orgId: _o, ...a }) => a), u));
+    const rows = auditRows(org.id, u);
+    if (rows instanceof Response) return rows;
+    return json(paginate(rows.map(({ orgId: _o, ...a }) => a), u));
   })),
 
   http.get(url('/audit/export'), orgRoute({ action: 'audit.read' }, ({ org, url: u }) => {
-    const type = u.searchParams.get('type');
-    const rows = db.current.audit.filter((a) => a.orgId === org.id && (!type || a.type === type));
+    const rows = auditRows(org.id, u);
+    if (rows instanceof Response) return rows;
     const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
     const csv = ['at,actor,action,type,target_type,target_id,summary', ...rows.map((a) => [a.at, a.actorName, a.action, a.type, a.targetType, a.targetId, a.summary].map(esc).join(','))].join('\n');
     return new HttpResponse(csv, { status: 200, headers: { 'Content-Type': 'text/csv' } });

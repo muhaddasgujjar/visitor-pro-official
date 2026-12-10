@@ -11,6 +11,8 @@ const defaults: Record<string, string> = {
   MAIL_TRANSPORT: 'memory',
   LOG_LEVEL: 'silent',
   RATE_LIMITS: 'off',
+  // Google sign-in: tests sign their own ID tokens (helpers.googleToken) for this client.
+  GOOGLE_CLIENT_IDS: 'test-client.apps.googleusercontent.com',
   // SeaweedFS from docker compose (CI starts the same); tests use their own bucket.
   S3_ENDPOINT: 'http://localhost:8333',
   S3_BUCKET: 'visitorpro-test',

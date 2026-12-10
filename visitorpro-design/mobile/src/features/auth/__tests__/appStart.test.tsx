@@ -81,7 +81,7 @@ describe('app start: restore the session and route by role', () => {
 describe('log in', () => {
   const openLogin = async () => {
     const app = await startApp();
-    await fireEvent.press(await screen.findByRole('button', { name: 'Login' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Sign in' }));
     await screen.findByTestId('login-screen');
     return app;
   };
@@ -122,5 +122,31 @@ describe('log in', () => {
     await openLogin();
     await fireEvent.press(screen.getByTestId('login-submit'));
     expect(await screen.findAllByText('This is required.')).toHaveLength(2);
+  });
+});
+
+describe('continue with Google', () => {
+  it('makes a new account from Welcome and goes on to onboarding', async () => {
+    await freshDevice();
+    const app = await startApp();
+    await fireEvent.press(await screen.findByTestId('welcome-google'));
+    expect(await screen.findByTestId('onboarding-step-profile')).toBeOnTheScreen();
+    expect(app.getPathname()).toBe('/onboarding');
+    expect(db.current.users.find((u) => u.email === 'demo.google@gmail.com')?.googleEmail).toBe('demo.google@gmail.com');
+  });
+
+  it('never signs in to an existing account by its email', async () => {
+    await freshDevice();
+    const hamza = db.current.users.find((u) => u.id === 'u_hamza')!;
+    const before = hamza.email;
+    hamza.email = 'demo.google@gmail.com';
+    try {
+      await startApp();
+      await fireEvent.press(await screen.findByTestId('welcome-google'));
+      await waitFor(() => expect(screen.getByTestId('welcome-google-error')).toHaveTextContent(/connect Google from your profile/));
+      expect(useSessionStore.getState().status).toBe('signedOut');
+    } finally {
+      hamza.email = before;
+    }
   });
 });

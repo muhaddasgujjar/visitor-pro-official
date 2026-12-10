@@ -18,7 +18,7 @@ export type ApiClientOptions = {
   newIdempotencyKey: () => string;
 };
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 type Query = Record<string, string | number | undefined | null>;
 
 export type RequestOptions = {
@@ -103,6 +103,7 @@ export function createApiClient(options: ApiClientOptions) {
   const get = <T>(path: string, query?: Query, opts?: RequestOptions) => send<T>('GET', path, { ...opts, query });
   const post = <T>(path: string, body?: unknown, opts?: RequestOptions) => send<T>('POST', path, { ...opts, body: body ?? {} });
   const patch = <T>(path: string, body: unknown, opts?: RequestOptions) => send<T>('PATCH', path, { ...opts, body });
+  const put = <T>(path: string, body: unknown, opts?: RequestOptions) => send<T>('PUT', path, { ...opts, body });
   const del = <T>(path: string, opts?: RequestOptions) => send<T>('DELETE', path, opts);
   const id = (value: string) => encodeURIComponent(value);
 
@@ -111,6 +112,7 @@ export function createApiClient(options: ApiClientOptions) {
     auth: {
       signup: (input: S.SignupInput) => post<S.AuthResponse>('/auth/signup', input, { auth: false }),
       login: (input: S.LoginInput) => post<S.AuthResponse>('/auth/login', input, { auth: false }),
+      google: (input: S.GoogleSignInInput) => post<S.GoogleAuthResponse>('/auth/google', input, { auth: false }),
       refresh: (refreshToken: string) => post<S.AuthTokens>('/auth/refresh', { refreshToken }, { auth: false }),
       logout: (refreshToken: string) => post<void>('/auth/logout', { refreshToken }, { org: false }),
       changePassword: (input: S.ChangePasswordInput) => post<void>('/auth/change-password', input, { org: false }),
@@ -120,6 +122,7 @@ export function createApiClient(options: ApiClientOptions) {
     me: {
       get: () => get<S.User>('/me', undefined, { org: false }),
       update: (input: S.UpdateMeInput) => patch<S.User>('/me', input, { org: false }),
+      connectGoogle: (input: S.GoogleSignInInput) => post<void>('/me/google', input, { org: false }),
     },
     orgs: {
       create: (input: S.CreateOrgInput, idempotencyKey?: string) => post<S.MyOrganization>('/orgs', input, { org: false, idempotencyKey }),
@@ -210,10 +213,15 @@ export function createApiClient(options: ApiClientOptions) {
     reports: {
       get: (range: S.ReportRange) => get<S.Report>('/reports', { range }),
       export: (range: S.ReportRange) => get<S.ExportResponse>('/reports/export', { range }),
+      /** W4: the scheduled report emails, daily, weekly and monthly in that order. */
+      schedules: () => get<S.ReportSchedule[]>('/reports/schedules'),
+      updateSchedule: (range: S.ReportRange, input: S.UpdateReportScheduleInput, opts?: RequestOptions) =>
+        put<S.ReportSchedule>(`/reports/schedules/${id(range)}`, input, opts),
     },
     audit: {
-      list: (q?: S.PageQuery & { type?: S.AuditType }) => get<S.Page<S.AuditEntry>>('/audit', q),
-      exportCsv: (type?: S.AuditType) => get<string>('/audit/export', { type }, { text: true }),
+      list: (q?: S.PageQuery & S.AuditFilters) => get<S.Page<S.AuditEntry>>('/audit', q),
+      /** A type alone (the app) or the console's filters. */
+      exportCsv: (f?: S.AuditType | S.AuditFilters) => get<string>('/audit/export', typeof f === 'string' ? { type: f } : f, { text: true }),
     },
     files: {
       signUpload: (input: S.SignUploadInput, opts?: RequestOptions) => post<S.SignedUpload>('/uploads/sign', input, opts),

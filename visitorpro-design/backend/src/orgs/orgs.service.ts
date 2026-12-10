@@ -11,7 +11,7 @@ import type { Role } from '../common/permissions';
 import { DbService, type Tx } from '../db/db.service';
 import { joinRequests, memberships, orgSettings, organizations, sites, users } from '../db/schema';
 
-export const orgTypes = ['office', 'hotel', 'hospital', 'school', 'factory', 'warehouse', 'residential', 'events'] as const;
+export const orgTypes = ['office', 'hotel', 'hospital', 'school', 'university', 'factory', 'warehouse', 'residential', 'events'] as const;
 export const orgSizes = ['1-10', '11-50', '51-200', '200+'] as const;
 export const photoPolicies = ['off', 'optional', 'required'] as const;
 

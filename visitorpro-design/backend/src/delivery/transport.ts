@@ -19,11 +19,13 @@ export type PushResult = { token: string; ok: boolean; unregistered: boolean };
 
 /** An image the HTML shows with <img src="cid:contentId">; content is base64. */
 export type InlineImage = { filename: string; content: string; contentType: string; contentId: string };
-/** The richer parts of an email: an HTML body (the text stays as its plain-text part) and inline images. */
-export type EmailExtra = { html?: string; inline?: InlineImage[]; idempotencyKey?: string };
+/** A file attached to an email (a report PDF); content is base64. */
+export type Attachment = { filename: string; content: string; contentType: string };
+/** The richer parts of an email: an HTML body (the text stays as its plain-text part), inline images and files. */
+export type EmailExtra = { html?: string; inline?: InlineImage[]; attachments?: Attachment[]; idempotencyKey?: string };
 
 export type Sent =
-  | { kind: 'email'; to: string; subject: string; text: string; html?: string; inline?: string[]; at: Date }
+  | { kind: 'email'; to: string; subject: string; text: string; html?: string; inline?: string[]; attachments?: string[]; at: Date }
   | { kind: 'sms' | 'whatsapp'; to: string; text: string; at: Date }
   | { kind: 'push'; token: string; title: string; body: string; data: PushData; at: Date };
 
@@ -47,7 +49,10 @@ export class MemoryTransport implements Transport {
   }
 
   async email(to: string, subject: string, text: string, extra?: EmailExtra): Promise<SendResult> {
-    this.keep({ kind: 'email', to, subject, text, html: extra?.html, inline: extra?.inline?.map((i) => i.contentId), at: new Date() });
+    this.keep({
+      kind: 'email', to, subject, text, html: extra?.html,
+      inline: extra?.inline?.map((i) => i.contentId), attachments: extra?.attachments?.map((a) => a.filename), at: new Date(),
+    });
     return { ok: true };
   }
 
@@ -76,7 +81,7 @@ export class ConsoleTransport extends MemoryTransport {
 
   override async email(to: string, subject: string, text: string, extra?: EmailExtra): Promise<SendResult> {
     this.print(`mail to ${to}: ${subject}`, extra?.html ? `${text}
-(plus an HTML version${extra.inline?.length ? ' with the QR code' : ''})` : text);
+(plus an HTML version${extra.inline?.length ? ' with the QR code' : ''}${extra.attachments?.length ? `, attached: ${extra.attachments.map((a) => a.filename).join(', ')}` : ''})` : text);
     return super.email(to, subject, text, extra);
   }
 
@@ -126,7 +131,10 @@ export class LiveTransport implements Transport {
   ) {}
 
   async email(to: string, subject: string, text: string, extra?: EmailExtra): Promise<SendResult> {
-    const attachments = extra?.inline?.map((i) => ({ filename: i.filename, content: i.content, content_type: i.contentType, content_id: i.contentId }));
+    const attachments = [
+      ...(extra?.inline ?? []).map((i) => ({ filename: i.filename, content: i.content, content_type: i.contentType, content_id: i.contentId })),
+      ...(extra?.attachments ?? []).map((a) => ({ filename: a.filename, content: a.content, content_type: a.contentType })),
+    ];
     const { status } = await call(this.fetchFn, 'Resend', 'https://api.resend.com/emails', {
       method: 'POST',
       headers: {

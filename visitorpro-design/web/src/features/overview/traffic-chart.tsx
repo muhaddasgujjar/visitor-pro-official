@@ -14,12 +14,23 @@ export type TrafficBar = { label: string; count: number };
 
 const PLOT_HEIGHT = 160;
 
-export function TrafficChart({ bars }: { bars: TrafficBar[] }) {
+/** Overview (hours today) by default; Reports passes its own words for days and weeks. */
+export function TrafficChart({
+  bars,
+  empty = t('traffic.empty'),
+  caption = t('traffic.table'),
+  column = t('traffic.col.time'),
+}: {
+  bars: TrafficBar[];
+  empty?: string;
+  caption?: string;
+  column?: string;
+}) {
   const [active, setActive] = useState<number | null>(null);
   const max = Math.max(0, ...bars.map((b) => b.count));
   const peak = max > 0 ? bars.findIndex((b) => b.count === max) : -1;
 
-  if (max === 0) return <p className="py-10 text-center text-sm font-semibold text-muted">{t('traffic.empty')}</p>;
+  if (max === 0) return <p className="py-10 text-center text-sm font-semibold text-muted">{empty}</p>;
 
   return (
     <figure className="m-0">
@@ -66,10 +77,10 @@ export function TrafficChart({ bars }: { bars: TrafficBar[] }) {
         ))}
       </div>
       <table className="sr-only">
-        <caption>{t('traffic.table')}</caption>
+        <caption>{caption}</caption>
         <thead>
           <tr>
-            <th scope="col">{t('traffic.col.time')}</th>
+            <th scope="col">{column}</th>
             <th scope="col">{t('traffic.col.count')}</th>
           </tr>
         </thead>

@@ -1,4 +1,4 @@
-export const orgTypes = ['office', 'hotel', 'hospital', 'school', 'factory', 'warehouse', 'residential', 'events'] as const;
+export const orgTypes = ['office', 'hotel', 'hospital', 'school', 'university', 'factory', 'warehouse', 'residential', 'events'] as const;
 export type OrgType = (typeof orgTypes)[number];
 
 /** One extra form field shown when the scenario is picked. */

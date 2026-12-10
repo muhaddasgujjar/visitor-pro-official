@@ -73,6 +73,11 @@ services:
       # device: WhatsApp and SMS invites open on the staff member's own phone (no Twilio account);
       # provider: the worker sends them through Twilio.
       PHONE_MESSAGES: ${PHONE_MESSAGES:-device}
+      # WhatsApp and SMS pass messages link to a page with the QR code at this address. It must be one
+      # the visitor's phone reaches: http://<LAN IP>:3000/v1 on the office Wi-Fi, the public API in production.
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-}
+      # Sign in with Google: the Web (and iOS/Android) OAuth client IDs, comma-separated (see README).
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}
       TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}

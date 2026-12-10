@@ -7,6 +7,7 @@ import { safeError } from '../delivery/safe-error';
 import { EVENTS_CHANNEL, type LiveEvent } from '../delivery/events';
 import { TRANSPORT, type Channel, type EmailExtra, type PushData, type SendResult, type Transport } from '../delivery/transport';
 import { QR_CID, type PassEmail } from '../passes/pass-email';
+import type { ReportEmail } from '../reports/report-email';
 import { WorkerDb } from './worker-db';
 
 
@@ -108,7 +109,8 @@ export class OutboxWorker {
       await this.wdb.asWorker((tx) =>
         tx.execute(sql`
           update outbox set channel = 'sms', attempts = 0, next_at = now(), locked_until = null,
-                 data = data || '{"fellBack": true}'::jsonb, last_error = ${result.error}
+                 body = coalesce(data->>'smsText', body),
+                 data = (data - 'smsText') || '{"fellBack": true}'::jsonb, last_error = ${result.error}
           where id = ${row.id}`),
       );
       return;
@@ -116,8 +118,19 @@ export class OutboxWorker {
     await this.failed(row, result);
   }
 
-  /** A pass email carries its HTML card and the QR code as an inline PNG; older rows are plain text. */
+  /**
+   * A pass email carries its HTML card and the QR code as an inline PNG; a report email its summary
+   * and the PDF as an attachment; older rows are plain text.
+   */
   private async email(row: Row, to: string): Promise<SendResult> {
+    const report = row.data.report as ReportEmail | undefined;
+    if (report) {
+      return this.transport.email(to, report.subject, row.body, {
+        html: report.html,
+        attachments: [{ filename: report.filename, content: report.pdf, contentType: 'application/pdf' }],
+        idempotencyKey: `outbox/${row.id}`,
+      });
+    }
     const card = row.data.email as PassEmail | undefined;
     if (!card) return this.transport.email(to, 'Your VisitorPro gate pass', row.body, { idempotencyKey: `outbox/${row.id}` });
     const png = await QRCode.toBuffer(card.qr, { type: 'png', width: 440, margin: 2, errorCorrectionLevel: 'M' });

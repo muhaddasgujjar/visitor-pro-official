@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { MemoryTransport, TRANSPORT, type Transport } from '../delivery/transport';
 
-export type Mail = { to: string; subject: string; text: string; at: Date };
+export type Mail = { to: string; subject: string; text: string; html?: string; at: Date };
 
 /**
  * The password-reset email, sent by the API itself (it belongs to no organization, so it does not
@@ -19,11 +19,11 @@ export class Mailer {
   /** What the memory transport kept (tests read it). */
   get outbox(): Mail[] {
     if (!(this.transport instanceof MemoryTransport)) return [];
-    return this.transport.sent.flatMap((s) => (s.kind === 'email' ? [{ to: s.to, subject: s.subject, text: s.text, at: s.at }] : []));
+    return this.transport.sent.flatMap((s) => (s.kind === 'email' ? [{ to: s.to, subject: s.subject, text: s.text, html: s.html, at: s.at }] : []));
   }
 
-  async send(to: string, subject: string, text: string): Promise<void> {
-    const r = await this.transport.email(to, subject, text);
+  async send(to: string, subject: string, text: string, html?: string): Promise<void> {
+    const r = await this.transport.email(to, subject, text, html ? { html } : undefined);
     if (!r.ok) this.log.warn(`A reset email was not sent: ${r.error}`);
   }
 }

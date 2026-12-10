@@ -57,7 +57,7 @@ it('approving books the visit, issues the pass, tells the visitor and pushes to 
   await t.drain();
   const msg = t.messages().filter((m) => m.to === r.phone).at(-1)!;
   expect(msg.channel).toBe('whatsapp');
-  const code = /code (\d{6})/.exec(msg.text)![1]!;
+  const code = /code:?\*? (\d{6})/.exec(msg.text)![1]!;
   const lookup = await t.call('POST', '/passes/lookup-code', { token: o.guard.token, org: o.orgId, body: { code, siteId: null } });
   expect(lookup.body).toMatchObject({ result: 'valid', action: 'check_in', visit: { id: res.body.visitId } });
 
@@ -83,7 +83,7 @@ it('declining needs a reason, tells the visitor why, and books nothing', async (
   const res = await t.call('POST', `/requests/${r.id}/decision`, { token: o.staff.token, org: o.orgId, body: { decision: 'decline', reason: 'Fully booked' } });
   expect(res.body).toMatchObject({ status: 'declined', reason: 'Fully booked', visitId: null, passNumber: null, hostName: 'Front desk', decidedByName: 'Saad Staff' });
   await t.drain();
-  expect(t.messages().filter((m) => m.to === r.phone).at(-1)!.text).toContain('was declined: Fully booked');
+  expect(t.messages().filter((m) => m.to === r.phone).at(-1)!.text).toContain('*Reason:* Fully booked');
   const visits = await sqlAs('owner', (c) => c.query('select count(*)::int as n from visits where org_id = $1', [o.orgId]));
   expect(visits.rows[0].n).toBe(0);
 });

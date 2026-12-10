@@ -101,9 +101,12 @@ export function searchWhere(q: string): SQL {
 
 const date = (v: unknown) => (v instanceof Date ? v : new Date(String(v)));
 
-/** Channels an invite can be resent by: the phone always, email when the visitor gave an address; only before the visit. */
+/** Visits whose pass can still be sent to the visitor: expected (invites) and on site (walk-ins, who keep it to leave). */
+export const SENDABLE_VISITS: readonly string[] = ['expected', 'on_site'];
+
+/** Channels a pass can be sent by: the phone always, email when the visitor gave an address; only while the visit is open. */
 export function resendChannelsOf(visitStoredStatus: string, email: string | null): Channel[] {
-  if (visitStoredStatus !== 'expected') return [];
+  if (!SENDABLE_VISITS.includes(visitStoredStatus)) return [];
   return email ? ['whatsapp', 'sms', 'email'] : ['whatsapp', 'sms'];
 }
 

@@ -195,7 +195,7 @@ function RegisterFlow({ settings, hosts }: { settings: Settings; hosts: Host[] }
     },
   });
 
-  if (result) return <PassView result={result} onDone={() => router.replace({ pathname: '/visit/[id]', params: { id: result.visit.id } })} />;
+  if (result) return <PassView sendable result={result} onDone={() => router.replace({ pathname: '/visit/[id]', params: { id: result.visit.id } })} />;
   if (queued) return <QueuedView name={form.getValues('name').trim()} />;
 
   const advance = () => setIndex((i) => Math.min(i + 1, steps.length - 1));

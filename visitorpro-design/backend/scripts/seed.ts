@@ -335,7 +335,7 @@ async function seedEquipment(client: PoolClient, keys: OrgKeys): Promise<void> {
 }
 
 /**
- * The eight organization-type playbooks (PRD section 6), from db/playbooks.json: a copy of the app's
+ * The nine organization-type playbooks (PRD section 6), from db/playbooks.json: a copy of the app's
  * PLAYBOOKS (mobile src/features/playbooks/data.ts), which test/playbooks.spec.ts keeps equal. The
  * table is shared and read-only for the API; changes come by this seed.
  */

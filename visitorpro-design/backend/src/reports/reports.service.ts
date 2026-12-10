@@ -58,7 +58,7 @@ export class ReportsService {
 
   async report(query: Record<string, unknown>): Promise<Report> {
     const { orgId, tx } = this.db.orgCtx();
-    return this.build(tx, orgId, rangeOf(query.range));
+    return buildReport(tx, orgId, rangeOf(query.range), this.env.APP_TIMEZONE);
   }
 
   /** The PDF is stored under the organization and handed out by a 60-second signed URL. */
@@ -66,7 +66,7 @@ export class ReportsService {
     query: Record<string, unknown>,
   ): Promise<{ url: string; expiresIn: number }> {
     const { orgId, tx } = this.db.orgCtx();
-    const report = await this.build(tx, orgId, rangeOf(query.range));
+    const report = await buildReport(tx, orgId, rangeOf(query.range), this.env.APP_TIMEZONE);
     const { rows } = await tx.execute(
       sql`select name from organizations where id = ${orgId}`,
     );
@@ -82,91 +82,97 @@ export class ReportsService {
       expiresIn: SIGNED_URL_SECONDS,
     };
   }
+}
 
-  private async build(
-    tx: Tx,
-    orgId: string,
-    range: ReportRange,
-  ): Promise<Report> {
-    const tz = this.env.APP_TIMEZONE;
-    const days = DAYS[range];
-    // Local midnight today, as an instant; the period and the one before it.
-    const bounds = await tx.execute(sql`
-      with d as (select (date_trunc('day', now() at time zone ${tz}) at time zone ${tz}) as day0)
-      select day0 - make_interval(days => ${days - 1}) as f,
-             ${range === "daily" ? sql`now()` : sql`day0 + interval '1 day'`} as t,
-             day0 - make_interval(days => ${2 * days - 1}) as pf
-      from d`);
-    const b = bounds.rows[0]!;
-    const [from, to, prevFrom] = [
-      new Date(String(b.f)),
-      new Date(String(b.t)),
-      new Date(String(b.pf)),
-    ];
+/**
+ * The report of a range. Open (the screens): the period runs to now, today included. Closed (the
+ * scheduled email, sent the morning after): the same period ending at local midnight today, so daily
+ * is the whole of yesterday, weekly the 7 days before today and monthly the 30 before.
+ */
+export async function buildReport(
+  tx: Tx,
+  orgId: string,
+  range: ReportRange,
+  tz: string,
+  { closed = false }: { closed?: boolean } = {},
+): Promise<Report> {
+  const days = DAYS[range];
+  // The period's last local midnight, as an instant; the period and the one before it.
+  const bounds = await tx.execute(sql`
+    with d as (select (date_trunc('day', now() at time zone ${tz}) at time zone ${tz}) - make_interval(days => ${closed ? 1 : 0}) as day0)
+    select day0 - make_interval(days => ${days - 1}) as f,
+           ${range === "daily" && !closed ? sql`now()` : sql`day0 + interval '1 day'`} as t,
+           day0 - make_interval(days => ${2 * days - 1}) as pf
+    from d`);
+  const b = bounds.rows[0]!;
+  const [from, to, prevFrom] = [
+    new Date(String(b.f)),
+    new Date(String(b.t)),
+    new Date(String(b.pf)),
+  ];
 
-    const totals = async (a: Date, z: Date): Promise<Totals> => {
-      const { rows } = await tx.execute(sql`
-        select count(*) filter (where status <> 'declined' and coalesce(in_at, expected_at) >= ${a} and coalesce(in_at, expected_at) < ${z})::int as visitors,
-               count(*) filter (where in_at >= ${a} and in_at < ${z})::int as checked_in,
-               count(*) filter (where out_at >= ${a} and out_at < ${z})::int as checked_out,
-               (select count(*)::int from requests r where r.org_id = ${orgId} and r.status = 'pending' and r.requested_at >= ${a} and r.requested_at < ${z}) as pending
-        from visits where org_id = ${orgId}`);
-      const r = rows[0] ?? {};
-      return {
-        visitors: Number(r.visitors ?? 0),
-        checkedIn: Number(r.checked_in ?? 0),
-        checkedOut: Number(r.checked_out ?? 0),
-        pending: Number(r.pending ?? 0),
-      };
-    };
-
-    let traffic: Report["traffic"];
-    if (range === "daily") {
-      const { rows } = await tx.execute(sql`
-        select floor((extract(hour from in_at at time zone ${tz}) - 8) / 2)::int as i, count(*)::int as n
-        from visits where org_id = ${orgId} and in_at >= ${from} and in_at < ${to} group by 1`);
-      const counts = new Map(rows.map((r) => [Number(r.i), Number(r.n)]));
-      traffic = DAILY_LABELS.map((label, i) => ({
-        label,
-        count: counts.get(i) ?? 0,
-      }));
-    } else {
-      const bucket = BUCKET_DAYS[range];
-      const { rows } = await tx.execute(sql`
-        select floor(extract(epoch from (in_at - ${from}::timestamptz)) / ${bucket * 86_400})::int as i, count(*)::int as n
-        from visits where org_id = ${orgId} and in_at >= ${from} and in_at < ${to} group by 1`);
-      const counts = new Map(rows.map((r) => [Number(r.i), Number(r.n)]));
-      const weekday = new Intl.DateTimeFormat("en-US", {
-        timeZone: tz,
-        weekday: "short",
-      });
-      const dayMonth = new Intl.DateTimeFormat("en-GB", {
-        timeZone: tz,
-        day: "numeric",
-        month: "short",
-      });
-      traffic = Array.from({ length: days / bucket }, (_, i) => {
-        // Noon of the bucket's first day, so the label is that local day whatever the offset.
-        const start = new Date(
-          from.getTime() + i * bucket * 86_400_000 + 12 * 3_600_000,
-        );
-        return {
-          label:
-            range === "weekly" ? weekday.format(start) : dayMonth.format(start),
-          count: counts.get(i) ?? 0,
-        };
-      });
-    }
-
+  const totals = async (a: Date, z: Date): Promise<Totals> => {
+    const { rows } = await tx.execute(sql`
+      select count(*) filter (where status <> 'declined' and coalesce(in_at, expected_at) >= ${a} and coalesce(in_at, expected_at) < ${z})::int as visitors,
+             count(*) filter (where in_at >= ${a} and in_at < ${z})::int as checked_in,
+             count(*) filter (where out_at >= ${a} and out_at < ${z})::int as checked_out,
+             (select count(*)::int from requests r where r.org_id = ${orgId} and r.status = 'pending' and r.requested_at >= ${a} and r.requested_at < ${z}) as pending
+      from visits where org_id = ${orgId}`);
+    const r = rows[0] ?? {};
     return {
-      range,
-      from: from.toISOString(),
-      to: to.toISOString(),
-      totals: await totals(from, to),
-      previous: await totals(prevFrom, from),
-      traffic,
+      visitors: Number(r.visitors ?? 0),
+      checkedIn: Number(r.checked_in ?? 0),
+      checkedOut: Number(r.checked_out ?? 0),
+      pending: Number(r.pending ?? 0),
     };
+  };
+
+  let traffic: Report["traffic"];
+  if (range === "daily") {
+    const { rows } = await tx.execute(sql`
+      select floor((extract(hour from in_at at time zone ${tz}) - 8) / 2)::int as i, count(*)::int as n
+      from visits where org_id = ${orgId} and in_at >= ${from} and in_at < ${to} group by 1`);
+    const counts = new Map(rows.map((r) => [Number(r.i), Number(r.n)]));
+    traffic = DAILY_LABELS.map((label, i) => ({
+      label,
+      count: counts.get(i) ?? 0,
+    }));
+  } else {
+    const bucket = BUCKET_DAYS[range];
+    const { rows } = await tx.execute(sql`
+      select floor(extract(epoch from (in_at - ${from}::timestamptz)) / ${bucket * 86_400})::int as i, count(*)::int as n
+      from visits where org_id = ${orgId} and in_at >= ${from} and in_at < ${to} group by 1`);
+    const counts = new Map(rows.map((r) => [Number(r.i), Number(r.n)]));
+    const weekday = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      weekday: "short",
+    });
+    const dayMonth = new Intl.DateTimeFormat("en-GB", {
+      timeZone: tz,
+      day: "numeric",
+      month: "short",
+    });
+    traffic = Array.from({ length: days / bucket }, (_, i) => {
+      // Noon of the bucket's first day, so the label is that local day whatever the offset.
+      const start = new Date(
+        from.getTime() + i * bucket * 86_400_000 + 12 * 3_600_000,
+      );
+      return {
+        label:
+          range === "weekly" ? weekday.format(start) : dayMonth.format(start),
+        count: counts.get(i) ?? 0,
+      };
+    });
   }
+
+  return {
+    range,
+    from: from.toISOString(),
+    to: to.toISOString(),
+    totals: await totals(from, to),
+    previous: await totals(prevFrom, from),
+    traffic,
+  };
 }
 
 @Controller("reports")

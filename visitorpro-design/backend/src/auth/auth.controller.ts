@@ -1,8 +1,9 @@
-import { Body, Controller, HttpCode, Post, Inject } from '@nestjs/common';
-import type { Request } from 'express';
+import { Body, Controller, Get, HttpCode, Inject, Post, Query, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
 
 import { Public, RateLimit } from '../common/decorators';
 import { AuthService } from './auth.service';
+import { resetLandingHtml } from './reset-email';
 
 const usernameOf = (req: Request) => String((req.body as { username?: unknown } | undefined)?.username ?? '').toLowerCase();
 
@@ -24,6 +25,14 @@ export class AuthController {
   @HttpCode(200)
   login(@Body() body: unknown) {
     return this.auth.login(body);
+  }
+
+  @Public()
+  @RateLimit({ name: 'google', limit: 30, windowSeconds: 900 })
+  @Post('google')
+  @HttpCode(200)
+  google(@Body() body: unknown) {
+    return this.auth.signInWithGoogle(body);
   }
 
   @Public()
@@ -60,5 +69,23 @@ export class AuthController {
   @HttpCode(204)
   async reset(@Body() body: unknown) {
     await this.auth.resetPassword(body);
+  }
+
+}
+
+/** The https page the reset email's button opens (GET /v1/reset-password): it hands the token to the app. */
+@Controller()
+export class ResetLandingController {
+  @Public()
+  @RateLimit({ name: 'reset-page', limit: 30, windowSeconds: 900 })
+  @Get('reset-password')
+  page(@Query('token') token: unknown, @Res() res: Response) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    if (typeof token !== 'string' || !/^reset_[\w-]{16,200}$/.test(token)) {
+      res.status(404).type('text').send('Not found');
+      return;
+    }
+    res.status(200).type('html').send(resetLandingHtml(token));
   }
 }

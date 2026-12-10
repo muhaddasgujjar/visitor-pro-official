@@ -1,7 +1,8 @@
-import { Body, Controller, Get, HttpCode, Patch, Inject } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Patch, Post, Inject } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 
+import { AuthService } from '../auth/auth.service';
 import { err } from '../common/errors';
 import { parse, text } from '../common/http';
 import { DbService } from '../db/db.service';
@@ -17,7 +18,17 @@ const updateMe = z.object({
 
 @Controller('me')
 export class MeController {
-  constructor(@Inject(DbService) private readonly db: DbService) {}
+  constructor(
+    @Inject(DbService) private readonly db: DbService,
+    @Inject(AuthService) private readonly auth: AuthService,
+  ) {}
+
+  /** Connects a Google account, so the user can sign in with Google from then on. */
+  @Post('google')
+  @HttpCode(204)
+  async connectGoogle(@Body() body: unknown): Promise<void> {
+    await this.auth.connectGoogle(body);
+  }
 
   @Get()
   async get(): Promise<User> {

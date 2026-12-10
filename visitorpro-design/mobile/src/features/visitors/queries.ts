@@ -73,3 +73,26 @@ export function useRevealId(visitId: string) {
     onSuccess: () => client.invalidateQueries({ queryKey: [...visitsKey(orgId), 'detail', visitId] }),
   });
 }
+
+/** A 60-second signed URL for the visitor photo. Not ID data, so it loads with the screen; never kept after it. */
+export function useVisitorPhoto(key: string | null) {
+  const orgId = useOrgId();
+  return useQuery({
+    queryKey: [...visitsKey(orgId), 'file', key],
+    enabled: !!orgId && !!key,
+    queryFn: () => api.files.get(key!),
+    staleTime: 45_000,
+    gcTime: 0,
+  });
+}
+
+/** The ID image only on an explicit tap (rule 1): the API checks id.view and writes an audit entry. */
+export function useIdImage(visitId: string, key: string | null) {
+  const orgId = useOrgId();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.files.get(key!),
+    // The view is now on the timeline.
+    onSuccess: () => client.invalidateQueries({ queryKey: [...visitsKey(orgId), 'detail', visitId] }),
+  });
+}

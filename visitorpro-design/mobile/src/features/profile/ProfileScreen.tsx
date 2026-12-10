@@ -1,14 +1,17 @@
+import { useMutation } from '@tanstack/react-query';
 import { router, useCanGoBack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Avatar, Banner, Button, Card, Icon, Screen, Text, type IconName } from '@/components/ui';
+import { api, friendlyMessage } from '@/api';
+import { Avatar, Banner, Button, Card, Icon, Screen, Text, useToast, type IconName } from '@/components/ui';
 import { avatarTints } from '@/components/ui/Avatar';
 import { signOut } from '@/features/auth/session';
 import { OrgSwitcherSheet } from '@/features/orgs/OrgSwitcherSheet';
 import { useMyQueue } from '@/offline/queue';
 import { getPlaybook } from '@/features/playbooks';
 import { t, type TranslationKey } from '@/i18n';
+import { googleIdToken } from '@/lib/googleSignIn';
 import { actions, can, grantFor, type Action } from '@/lib/permissions';
 import { useActiveOrg, useSessionStore } from '@/store/session';
 import { colors, spacing, touchTarget } from '@/theme';
@@ -34,6 +37,25 @@ export function ProfileScreen() {
   const [switcher, setSwitcher] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const unsynced = useMyQueue().length;
+  const toast = useToast();
+  // Connect Google to this account, so it can sign in with Google (POST /me/google).
+  const connectGoogle = useMutation({
+    mutationFn: async () => {
+      const res = await googleIdToken();
+      if (!res.ok) {
+        if (res.reason !== 'cancelled') {
+          toast.show(t(res.reason === 'expo_go' ? 'google.expoGo' : res.reason === 'not_configured' ? 'google.notConfigured' : res.reason === 'play_services' ? 'google.playServices' : 'google.failed'), 'warning');
+        }
+        return false;
+      }
+      await api.me.connectGoogle({ idToken: res.idToken });
+      return true;
+    },
+    onSuccess: (done) => {
+      if (done) toast.show(t('google.connected'), 'success');
+    },
+    onError: (e) => toast.show(friendlyMessage(e), 'warning'),
+  });
   if (!user) return null;
   // Items still waiting on this phone: say so before signing out.
   const logout = () => (unsynced > 0 ? setConfirmSignOut(true) : void signOut());
@@ -146,6 +168,7 @@ export function ProfileScreen() {
       </Text>
       <Card padded={false}>
         <Row icon="lock" label={t('profile.changePassword')} onPress={() => router.push('/change-password')} testID="profile-password" />
+        <Row icon="key" label={t('google.connect')} value={connectGoogle.isPending ? t('common.loading') : undefined} onPress={() => connectGoogle.mutate()} testID="profile-google" />
         <Row icon="globe" label={t('profile.language')} value={t('profile.languageValue')} />
         <Row icon="search" label={t('profile.gallery')} onPress={() => router.push('/gallery')} />
       </Card>

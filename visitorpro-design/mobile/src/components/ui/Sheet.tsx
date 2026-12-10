@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '@/i18n';
@@ -14,9 +14,16 @@ type SheetProps = {
   children: ReactNode;
 };
 
-/** Bottom sheet from the canvas: dimmed ink backdrop, radius 28 top corners, grab handle. */
+/**
+ * Bottom sheet from the canvas: dimmed ink backdrop, radius 28 top corners, grab handle.
+ *
+ * The sheet rises above the keyboard (iOS: padding; Android resizes the modal's window itself) and
+ * its content scrolls when it is taller than the space left, so a field and the buttons under it stay
+ * reachable while typing. The panel never goes under the status bar.
+ */
 export function Sheet({ visible, onClose, title, children }: SheetProps) {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const [mounted, setMounted] = useState(visible);
   const [progress] = useState(() => new Animated.Value(0));
 
@@ -45,20 +52,26 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
       <Animated.View style={[styles.backdrop, { opacity: progress }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common.close')} />
       </Animated.View>
-      <View style={styles.anchor} pointerEvents="box-none">
-        <Animated.View
-          accessibilityViewIsModal
-          style={[styles.panel, { paddingBottom: Math.max(insets.bottom, spacing.xxxl), transform: [{ translateY }] }]}
-        >
+      <KeyboardAvoidingView style={styles.anchor} behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none">
+        <Animated.View accessibilityViewIsModal style={[styles.panel, { maxHeight: height - insets.top - spacing.lg, transform: [{ translateY }] }]}>
           <View style={styles.handle} />
-          {title ? (
-            <Text variant="sheetTitle" align="center" accessibilityRole="header">
-              {title}
-            </Text>
-          ) : null}
-          {children}
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, spacing.xxxl) }]}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            bounces={false}
+            showsVerticalScrollIndicator={false}
+          >
+            {title ? (
+              <Text variant="sheetTitle" align="center" accessibilityRole="header">
+                {title}
+              </Text>
+            ) : null}
+            {children}
+          </ScrollView>
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -71,8 +84,8 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
     paddingTop: spacing.lg,
-    paddingHorizontal: spacing.screen,
-    gap: spacing.lg,
   },
-  handle: { alignSelf: 'center', width: 44, height: 5, borderRadius: 99, backgroundColor: colors.borderStrong },
+  handle: { alignSelf: 'center', width: 44, height: 5, borderRadius: 99, backgroundColor: colors.borderStrong, marginBottom: spacing.lg },
+  scroll: { flexGrow: 0 },
+  content: { paddingHorizontal: spacing.screen, gap: spacing.lg },
 });

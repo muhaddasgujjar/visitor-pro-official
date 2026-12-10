@@ -1,5 +1,5 @@
 /**
- * Playbook data for the eight organization types.
+ * Playbook data for the nine organization types.
  * GENERATED from TYPES in design/canvas/Main.dc.html (do not edit by hand; edit the canvas and re-run
  * the extraction, or move to server-provided playbooks in Phase 2). PRD section 6.
  * `live` mirrors the canvas tools screen's "Right now" row (hospital 11-13 and 17-19, school 13-15,
@@ -270,7 +270,15 @@ export const PLAYBOOKS: Readonly<Record<OrgType, Playbook>> = {
     equipmentPasses: true,
     equipmentPurposes: ['Medical supplies', 'Oxygen and gas', 'Equipment service', 'Ambulance'],
     purposes: ['Patient visit', 'Appointment', 'Medical rep', 'Supplier', 'Ambulance'],
-    live: { kind: 'window', windows: [[660, 780], [1020, 1140]], open: 'Visiting hours are open', closed: 'Outside visiting hours' },
+    live: {
+      kind: 'window',
+      windows: [
+        [660, 780],
+        [1020, 1140],
+      ],
+      open: 'Visiting hours are open',
+      closed: 'Outside visiting hours',
+    },
     rules: [
       {
         label: 'Visiting hours',
@@ -416,7 +424,12 @@ export const PLAYBOOKS: Readonly<Record<OrgType, Playbook>> = {
     equipmentPasses: true,
     equipmentPurposes: ['Event setup', 'Canteen supply', 'Stationery delivery', 'Maintenance'],
     purposes: ['Parent meeting', 'Pickup', 'Admission', 'Vendor', 'Event'],
-    live: { kind: 'window', windows: [[780, 900]], open: 'Pickup window is open', closed: 'Class hours' },
+    live: {
+      kind: 'window',
+      windows: [[780, 900]],
+      open: 'Pickup window is open',
+      closed: 'Class hours',
+    },
     rules: [
       {
         label: 'Visitors allowed',
@@ -546,6 +559,146 @@ export const PLAYBOOKS: Readonly<Record<OrgType, Playbook>> = {
           },
         ],
         checklist: ['Event booking approved by the host', 'Setup window agreed', 'Escort assigned'],
+      },
+    ],
+  },
+  university: {
+    type: 'university',
+    label: 'University',
+    color: '#0F4C81',
+    tagline: 'Campus gates with student and staff cards, guest passes, hostel visits and lab deliveries.',
+    equipmentPasses: true,
+    equipmentPurposes: ['Lab equipment', 'Event setup', 'Vendor delivery', 'Maintenance'],
+    purposes: ['Admission', 'Faculty meeting', 'Seminar or event', 'Hostel visit', 'Interview', 'Vendor'],
+    rules: [
+      {
+        label: 'Campus hours',
+        value: '7 AM to 8 PM',
+      },
+      {
+        label: 'Students and staff',
+        value: 'University card at the gate',
+      },
+      {
+        label: 'Guests',
+        value: 'CNIC and a host department',
+      },
+      {
+        label: 'Hostel visitors',
+        value: 'Warden approval, until 6 PM',
+      },
+      {
+        label: 'Vehicles',
+        value: 'Campus sticker or gate pass',
+      },
+    ],
+    scenarios: [
+      {
+        id: 'u1',
+        name: 'Admission visitor',
+        description: 'Applicants and parents to the admissions office',
+        equipmentPass: false,
+        fields: [
+          {
+            label: 'Applicant name',
+            placeholder: 'e.g. Hamza Ali',
+          },
+          {
+            label: 'Programme',
+            placeholder: 'e.g. BS Computer Science',
+          },
+        ],
+        checklist: ['Directed to the admissions office', 'CNIC or B-form checked', 'Visitor pass is worn'],
+      },
+      {
+        id: 'u2',
+        name: 'Hostel visit',
+        description: 'Warden approval and visiting hours',
+        equipmentPass: false,
+        fields: [
+          {
+            label: 'Student name and hostel',
+            placeholder: 'e.g. Ali, Hostel 3',
+          },
+          {
+            label: 'Relation',
+            placeholder: 'e.g. Brother',
+          },
+        ],
+        checklist: [
+          'Warden approved the visit',
+          'Within hostel visiting hours',
+          'CNIC checked',
+          'Visit written in the hostel register',
+        ],
+      },
+      {
+        id: 'u3',
+        name: 'Faculty meeting',
+        description: 'The host department confirms',
+        equipmentPass: false,
+        fields: [
+          {
+            label: 'Department',
+            placeholder: 'e.g. Physics',
+          },
+          {
+            label: 'Faculty member',
+            placeholder: 'Name',
+          },
+        ],
+        checklist: ['Host department confirmed', 'Directions or escort given', 'Visitor pass is worn'],
+      },
+      {
+        id: 'u4',
+        name: 'Seminar or event guest',
+        description: 'Guest list from the organising society',
+        equipmentPass: false,
+        fields: [
+          {
+            label: 'Event',
+            placeholder: 'e.g. Career fair',
+          },
+          {
+            label: 'Organiser',
+            placeholder: 'e.g. Career services',
+          },
+        ],
+        checklist: ['Name is on the guest list', 'CNIC checked', 'Event pass issued'],
+      },
+      {
+        id: 'u5',
+        name: 'Alumni visit',
+        description: 'Alumni card or degree record',
+        equipmentPass: false,
+        fields: [
+          {
+            label: 'Graduation year',
+            placeholder: 'e.g. 2019',
+          },
+          {
+            label: 'Visiting',
+            placeholder: 'e.g. Registrar office',
+          },
+        ],
+        checklist: ['Alumni card or record checked', 'Purpose recorded', 'Visitor pass is worn'],
+      },
+      {
+        id: 'ev_university',
+        name: 'Lab or event equipment vehicle',
+        description: 'Supplies and setup gear, listed in and out',
+        equipmentPass: true,
+        fields: [
+          {
+            label: 'Company',
+            placeholder: 'e.g. Scientific Supplies',
+          },
+          {
+            label: 'Vehicle plate',
+            placeholder: 'e.g. LEA-4521',
+          },
+        ],
+        checklist: ['Delivery approved by the department', 'Items counted at the gate', 'Escort assigned'],
       },
     ],
   },
@@ -916,7 +1069,10 @@ export const PLAYBOOKS: Readonly<Record<OrgType, Playbook>> = {
     equipmentPasses: true,
     equipmentPurposes: ['Stage and sound', 'Catering', 'Decor', 'Artist equipment'],
     purposes: ['Guest', 'VIP', 'Crew', 'Vendor', 'Press'],
-    live: { kind: 'capacity', capacity: 300 },
+    live: {
+      kind: 'capacity',
+      capacity: 300,
+    },
     rules: [
       {
         label: 'Capacity',

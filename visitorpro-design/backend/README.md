@@ -159,6 +159,14 @@ SMS app on the staff member's phone with it filled in; the web console shows a l
 same. Set `PHONE_MESSAGES=provider` (the default outside Compose) to have the worker send them
 through Twilio; production then needs the Twilio keys. Email always goes through `MAIL_TRANSPORT`.
 
+A WhatsApp link opened from the phone can only carry text, so with `PUBLIC_API_URL` set (for example
+`http://<LAN IP>:3000/v1` in development, the public API address in production) every WhatsApp and
+SMS pass message ends with "Your QR pass: <link>". The link opens `GET /v1/p/{cardToken}`, a pass card
+page with the QR code, and WhatsApp shows the QR as the link preview (`/qr.png`). The token is signed
+by the server and names the pass without holding its QR token; the page closes once the pass is used,
+revoked or expired. A walk-in's pass can be sent the same way after registration
+(`POST /passes/{passId}/resend` also accepts passes of visitors on site).
+
 ## Point the mobile app at this API
 
 The app reads `EXPO_PUBLIC_API_URL` when Metro starts. Development builds allow `http://`;
@@ -185,6 +193,23 @@ anything but `https://`.
      secure storage are not available on web (a reload signs you out).
 3. Restart Metro with a clean cache so the new value is picked up: `npx expo start -c`.
 4. Sign in as `sara.qureshi` / `visitorpro`.
+
+## Sign in with Google
+
+The app's "Continue with Google" sends Google's ID token to `POST /v1/auth/google`; the API checks its
+signature against Google's keys and that its audience is one of `GOOGLE_CLIENT_IDS`. A new Google user
+gets a new account (onboarding follows). An email that already has an account is refused with
+`account_exists`: the owner signs in with their password and taps Profile → Connect Google
+(`POST /v1/me/google`), so nobody takes over an account by its address.
+
+1. In Google Cloud Console (APIs & Services → Credentials), configure the OAuth consent screen, then
+   create three OAuth client IDs: **Web application**, **iOS** (bundle ID from `mobile/app.json`) and
+   **Android** (package name, plus the SHA-1 of the signing key from `eas credentials`).
+2. API: set `GOOGLE_CLIENT_IDS=<web id>,<ios id>,<android id>` in `.env`, then `docker compose up -d api`.
+3. App build (EAS environment variables): `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=<web id>`,
+   `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=<ios id>` and `GOOGLE_IOS_URL_SCHEME=com.googleusercontent.apps.<ios id without .apps.googleusercontent.com>`,
+   then make a development build (`eas build --profile development`). Expo Go cannot run Google's
+   native sign-in; there the button explains that.
 
 ## Layout
 

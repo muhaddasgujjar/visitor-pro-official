@@ -16,6 +16,7 @@ import { firstName, iso, pageWindow, parse, text, toPage, type Page } from '../c
 import { Requires } from '../common/decorators';
 import { ENV, type Env } from '../config/env';
 import { DbService, isUuid, type Tx } from '../db/db.service';
+import { declinedMessage } from '../passes/pass-message';
 import { PassesService } from '../passes/passes.service';
 import { VisitsService } from '../visits/visits.service';
 
@@ -103,7 +104,7 @@ export class RequestsService {
         insert into visits (id, org_id, visitor_id, host_id, registered_by, site_id, purpose, status, expected_at)
         values (${visitId}, ${orgId}, ${String(visitor.rows[0]!.id)}, ${(r.host_id as string | null) ?? null}, ${userId}, ${siteId}, ${String(r.purpose)}, 'expected', ${expectedAt})`);
       const { pass, code } = await this.passes.issueWithCode(tx, { orgId, visitId, siteId, validFrom: expectedAt, userId });
-      await this.passes.deliver(tx, orgId, pass.id, 'whatsapp', { phone, email: null }, `Your visit to ${org} is approved. Pass ${pass.number}, code ${code}.`);
+      await this.passes.sendIssued(tx, orgId, pass.id, code, phone, 'Your visit request was approved. Here is your pass.');
       await tx.execute(sql`
         update requests set status = 'approved', visit_id = ${visitId}, decided_by = ${userId}, decided_at = now(), reason = ${reason || null}
         where org_id = ${orgId} and id = ${requestId}`);
@@ -111,7 +112,7 @@ export class RequestsService {
       await this.push.toMembers(tx, orgId, 'visit.checkInOut', `Request approved: ${name}`, `Expected ${time}, pass ${pass.number}`, { url: `/visit/${visitId}`, orgId, type: 'request_decided' });
       await writeAudit(tx, { orgId, actorId: userId, action: 'request.approve', type: 'passes', targetType: 'request', targetId: requestId, summary: `${actor} approved the visit of ${name}` });
     } else {
-      await this.passes.messageVisitor(tx, orgId, 'whatsapp', { phone, email: null }, `Your visit request to ${org} was declined: ${reason}`);
+      await this.passes.messageVisitor(tx, orgId, 'whatsapp', { phone, email: null }, declinedMessage(org, name, reason));
       await tx.execute(sql`
         update requests set status = 'declined', decided_by = ${userId}, decided_at = now(), reason = ${reason}
         where org_id = ${orgId} and id = ${requestId}`);

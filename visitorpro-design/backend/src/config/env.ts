@@ -37,6 +37,11 @@ const schema = z
      * filled in; no provider account needed). Email always goes through the transport.
      */
     PHONE_MESSAGES: z.enum(['provider', 'device']).default('provider'),
+    /**
+     * The API's address as the visitor's phone reaches it, e.g. https://api.example.com/v1. When set,
+     * WhatsApp and SMS pass messages carry a link to the pass card page with the QR code (pass-card.ts).
+     */
+    PUBLIC_API_URL: z.string().url().optional(),
     /** live transport: SMS and WhatsApp through Twilio. */
     TWILIO_ACCOUNT_SID: z.string().min(1).optional(),
     TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
@@ -70,6 +75,14 @@ const schema = z
       .optional()
       .transform((v) => (v ?? '').split(',').map((o) => o.trim()).filter(Boolean))
       .pipe(z.array(z.string().refine((o) => URL.canParse(o) && new URL(o).origin === o, 'each origin is scheme://host[:port] with no path'))),
+    /**
+     * Google sign-in: the OAuth client IDs whose ID tokens the API accepts (the web, iOS and Android
+     * clients of one Google Cloud project), comma-separated. Unset: POST /auth/google answers 503.
+     */
+    GOOGLE_CLIENT_IDS: z
+      .string()
+      .optional()
+      .transform((v) => (v ?? '').split(',').map((o) => o.trim()).filter(Boolean)),
     /** "Today" for summaries and duplicate checks (organizations have no time zone of their own yet). */
     APP_TIMEZONE: z.string().default('Asia/Karachi'),
   })

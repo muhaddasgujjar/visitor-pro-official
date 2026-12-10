@@ -113,6 +113,24 @@ describe('visitor detail', () => {
     expect(screen.getByTestId('visit-id-number')).toHaveTextContent('CNIC ·····-·······-4821');
   });
 
+  it('shows the visitor photo, and the ID image only on a tap that is audited', async () => {
+    await signedInDevice('imran.shah');
+    db.current.visits.find((v) => v.id === 'v_rina')!.photoKey = 'visitor_photo/rina.jpg';
+    const idViews = () => db.current.audit.filter((a) => a.action === 'id.view').length;
+    const before = idViews();
+    await startApp('/visit/v_rina');
+    expect(await screen.findByTestId('visit-images')).toBeOnTheScreen();
+    await waitFor(() => expect(screen.getByTestId('visit-photo')).toBeEnabled());
+    // Loading the photo is not an ID view.
+    expect(idViews()).toBe(before);
+
+    await fireEvent.press(screen.getByTestId('visit-id-image'));
+    expect(await screen.findByText('ID of Rina Sari')).toBeOnTheScreen();
+    expect(idViews()).toBe(before + 1);
+    await fireEvent.press(screen.getByTestId('image-viewer-close'));
+    await waitFor(() => expect(screen.queryByText('ID of Rina Sari')).toBeNull());
+  });
+
   it('tells staff when the ID belongs to another host, and writes nothing', async () => {
     await signedInDevice('hamza.ali');
     const views = () => db.current.audit.filter((a) => a.action === 'id.view' && a.targetId === 'v_bilal').length;

@@ -9,9 +9,11 @@ import { useActiveOrg } from '@/store/session';
 import { colors, radius, spacing } from '@/theme';
 
 import { formatWhen } from '../format';
+import { SendPassCard } from './SendPassCard';
 
 /** The issued gate pass with its QR code: after a walk-in registration or a pre-booking. */
-export function PassView({ result, onDone, notice }: { result: CreateVisitResponse; onDone: () => void; notice?: ReactNode }) {
+/** `sendable`: a walk-in, whose pass can be sent to the visitor from here by WhatsApp or SMS. */
+export function PassView({ result, onDone, notice, sendable = false }: { result: CreateVisitResponse; onDone: () => void; notice?: ReactNode; sendable?: boolean }) {
   const org = useActiveOrg();
   const { visit, pass } = result;
   const site = org?.sites.find((s) => s.id === pass.siteId)?.name ?? '';
@@ -56,6 +58,7 @@ export function PassView({ result, onDone, notice }: { result: CreateVisitRespon
           </View>
         ))}
       </Card>
+      {sendable && visit.visitor.phone ? <SendPassCard pass={pass} phone={visit.visitor.phone} /> : null}
     </Screen>
   );
 }

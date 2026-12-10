@@ -29,13 +29,14 @@ export function schedules(tz: string) {
     { queue: OUTBOX_QUEUE, id: 'outbox', repeat: { every: 2_000 } },
     { queue: SWEEPS_QUEUE, id: 'alerts', repeat: { every: 60_000 } },
     { queue: SWEEPS_QUEUE, id: 'reports', repeat: { every: 3_600_000 } },
+    { queue: SWEEPS_QUEUE, id: 'report-mail', repeat: { every: 300_000 } },
     { queue: SWEEPS_QUEUE, id: 'retention', repeat: { pattern: '0 2 * * *', tz } },
   ] as const;
 }
 
 /**
  * Runs the worker's jobs on BullMQ (Redis): the outbox every two seconds, alert sweeps every minute,
- * report clean-up hourly and ID image retention nightly at 02:00 on APP_TIMEZONE. The outbox and the
+ * report clean-up hourly, scheduled report emails every five minutes and ID image retention nightly at 02:00 on APP_TIMEZONE. The outbox and the
  * sweeps have a queue each, one job at a time on each; with several processes each job still runs
  * once per tick.
  */
@@ -78,6 +79,8 @@ export class Scheduler implements OnModuleDestroy {
         return this.sweeps.alertsSweep();
       case 'reports':
         return this.sweeps.reportsSweep();
+      case 'report-mail':
+        return this.sweeps.reportMailSweep();
       case 'retention':
         return this.sweeps.retentionSweep();
       default:
