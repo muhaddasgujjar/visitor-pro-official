@@ -335,9 +335,9 @@ async function seedEquipment(client: PoolClient, keys: OrgKeys): Promise<void> {
 }
 
 /**
- * The nine organization-type playbooks (PRD section 6), from db/playbooks.json: a copy of the app's
- * PLAYBOOKS (mobile src/features/playbooks/data.ts), which test/playbooks.spec.ts keeps equal. The
- * table is shared and read-only for the API; changes come by this seed.
+ * The organization-type playbooks. The migration step loads them too (scripts/migrate.ts
+ * syncPlaybooks), so production has them without the seed; the seed keeps them for a database whose
+ * migrations ran before that.
  */
 async function seedPlaybooks(client: PoolClient): Promise<void> {
   const playbooks = JSON.parse(readFileSync(resolve(__dirname, '../db/playbooks.json'), 'utf8')) as Record<string, { type: string; scenarios: unknown[] }>;

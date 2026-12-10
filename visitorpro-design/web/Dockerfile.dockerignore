@@ -1,0 +1,15 @@
+# Paths from the build context, visitorpro-design/. Only web/, mobile/src and tokens/ are used.
+**/node_modules
+**/.next
+**/.expo
+web/test-results
+web/playwright-report
+**/.env
+**/.env.*
+!web/.env.example
+backend
+design
+docs
+reference-screens
+mobile/*
+!mobile/src

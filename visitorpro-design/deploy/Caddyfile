@@ -1,0 +1,37 @@
+# HTTPS for the three names; Caddy gets and renews the certificates itself (ports 80 and 443 open).
+{
+	email {$ACME_EMAIL}
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+}
+
+# The web console.
+{$CONSOLE_HOST} {
+	import common
+	reverse_proxy web:3001
+}
+
+# The API, its WebSocket (/v1/ws) and the public pass-card pages.
+{$API_HOST} {
+	import common
+	request_body {
+		max_size 25MB
+	}
+	reverse_proxy api:3000
+}
+
+# The file store: only signed URLs work (the bucket is private). The Host header is kept, because the
+# signature covers it.
+{$FILES_HOST} {
+	import common
+	request_body {
+		max_size 25MB
+	}
+	reverse_proxy s3:8333
+}

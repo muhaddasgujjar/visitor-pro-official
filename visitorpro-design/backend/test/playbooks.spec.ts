@@ -32,3 +32,19 @@ it('seeds all nine types; the API role can read but not change them', async () =
     await asTenant({}, (c) => expectPgError(c.query(statement), '42501'));
   }
 });
+
+it('the migration step loads the playbooks itself, so production has them without the seed', async () => {
+  const { Pool } = await import('pg');
+  const { syncPlaybooks } = await import('../scripts/migrate');
+  // test/env.ts fills process.env with the test database's addresses.
+  const pool = new Pool({ connectionString: process.env.DATABASE_OWNER_URL, max: 1 });
+  try {
+    // As if the seed never ran for this type: no scenarios, no rules.
+    await pool.query(`update playbooks set scenarios = '[]', rules = '{}' where type = 'office'`);
+    expect(await syncPlaybooks(pool)).toBe(Object.keys(seeded).length);
+    const { rows } = await pool.query<{ scenarios: unknown[] }>(`select scenarios from playbooks where type = 'office'`);
+    expect(rows[0]!.scenarios).toEqual(JSON.parse(JSON.stringify(seeded.office!.scenarios)));
+  } finally {
+    await pool.end();
+  }
+});

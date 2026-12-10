@@ -1,0 +1,171 @@
+# VisitorPro in production on one server: Caddy (HTTPS from Let's Encrypt) in front of the web console,
+# the API (with its WebSocket) and the file store; PostgreSQL, Redis, the worker and nightly database
+# backups behind it. Only ports 80 and 443 are open to the internet.
+#
+# Settings and secrets come from deploy/.env (made by ./init-env.sh, never committed). See README.md.
+name: visitorpro
+
+x-db: &db
+  DATABASE_URL: postgres://vp_app:${VP_APP_DB_PASSWORD:?}@postgres:5432/visitorpro
+  DATABASE_WORKER_URL: postgres://vp_worker:${VP_WORKER_DB_PASSWORD:?}@postgres:5432/visitorpro
+
+x-backend: &backend
+  build:
+    context: ../backend
+    target: runtime
+    additional_contexts:
+      docs: ../docs
+  image: visitorpro-api
+  restart: unless-stopped
+  environment:
+    <<: *db
+    NODE_ENV: production
+    PORT: '3000'
+    REDIS_URL: redis://redis:6379
+    JWT_SECRET: ${JWT_SECRET:?}
+    MASTER_KEY: ${MASTER_KEY:?}
+    APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Karachi}
+    MAIL_TRANSPORT: live
+    RESEND_API_KEY: ${RESEND_API_KEY:?set RESEND_API_KEY in deploy/.env}
+    MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM in deploy/.env}
+    # device: WhatsApp and SMS invites open on the staff member's phone; provider: Twilio (keys below).
+    PHONE_MESSAGES: ${PHONE_MESSAGES:-device}
+    TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+    TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+    TWILIO_SMS_FROM: ${TWILIO_SMS_FROM:-}
+    TWILIO_WHATSAPP_FROM: ${TWILIO_WHATSAPP_FROM:-}
+    EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
+    GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
+    PUBLIC_API_URL: https://${API_HOST:?}/v1
+    CORS_ORIGINS: https://${CONSOLE_HOST:?}
+    # Caddy is the one proxy in front: per-IP rate limits see the real client address.
+    TRUST_PROXY: '1'
+    S3_ENDPOINT: http://s3:8333
+    S3_PUBLIC_ENDPOINT: https://${FILES_HOST:?}
+    S3_BUCKET: visitorpro
+    S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+    S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+  depends_on:
+    db-init: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+    s3: { condition: service_started }
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      CONSOLE_HOST: ${CONSOLE_HOST:?}
+      API_HOST: ${API_HOST:?}
+      FILES_HOST: ${FILES_HOST:?}
+      ACME_EMAIL: ${ACME_EMAIL:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [api, web, s3]
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      retries: 30
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 30
+
+  # The private bucket for ID images and photos. Its keys are written from deploy/.env at start.
+  s3:
+    image: chrislusf/seaweedfs:latest
+    restart: unless-stopped
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - >-
+        printf '{"identities":[{"name":"visitorpro","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}'
+        "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" > /tmp/s3.json &&
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json
+    volumes: [s3data:/data]
+
+  # Database roles (each with its own password) and migrations. Never the development seed.
+  db-init:
+    build:
+      context: ../backend
+      target: build
+      additional_contexts:
+        docs: ../docs
+    image: visitorpro-db-init
+    environment:
+      <<: *db
+      DATABASE_ADMIN_URL: postgres://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/postgres
+      DATABASE_OWNER_URL: postgres://vp_owner:${VP_OWNER_DB_PASSWORD:?}@postgres:5432/visitorpro
+      NODE_ENV: production
+    command: sh -c "npm run db:setup && npm run db:migrate"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *backend
+
+  worker:
+    <<: *backend
+    command: ['node', 'dist/src/worker/main.js']
+
+  web:
+    build:
+      context: ..
+      dockerfile: web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://${API_HOST:?}/v1
+        NEXT_PUBLIC_FILES_ORIGIN: https://${FILES_HOST:?}
+    image: visitorpro-web
+    restart: unless-stopped
+    environment:
+      # The console's own server calls the API inside the network; browsers use the public address.
+      API_URL: http://api:3000/v1
+    depends_on: [api]
+
+  # A compressed dump every night at 02:30 server time, the last 14 kept in the backups volume.
+  # Copy them off the server too (README "Backups"): a dump on the same disk is not a backup.
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - >-
+        while true; do
+          now=$$(date +%s); next=$$(date -d '02:30' +%s);
+          [ "$$next" -le "$$now" ] && next=$$(date -d 'tomorrow 02:30' +%s);
+          sleep $$((next - now));
+          f=/backups/visitorpro-$$(date +%Y%m%d-%H%M).sql.gz;
+          pg_dump -h postgres -U postgres -d visitorpro | gzip > "$$f.part" && mv "$$f.part" "$$f" && echo "backup $$f";
+          ls -1t /backups/visitorpro-*.sql.gz | tail -n +15 | xargs -r rm --;
+        done
+    volumes: [backups:/backups]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  redisdata:
+  s3data:
+  caddy-data:
+  caddy-config:
+  backups:
