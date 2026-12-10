@@ -97,6 +97,8 @@ export type Db = {
   settings: Record<string, S.Settings>;
   /** W4: org id -> its saved report schedules (a range never saved is off). */
   reportSchedules: Record<string, S.ReportSchedule[]>;
+  /** W5: org id -> its own edit of its type's playbook, kept for the type it was made on. */
+  playbooks: Record<string, { baseType: string; edit: S.UpdatePlaybookInput; updatedAt: string; updatedByName: string }>;
   /** access token -> user id */
   accessTokens: Map<string, string>;
   /** refresh token -> user id (rotated on every refresh) */
@@ -418,6 +420,7 @@ export function createSeedDb(now: Date = new Date()): Db {
     messages: [],
     settings: { [org1.id]: settingsFor(org1), [org2.id]: settingsFor(org2) },
     reportSchedules: {},
+    playbooks: {},
     accessTokens: new Map(),
     refreshTokens: new Map(),
     revokedRefreshTokens: new Map(),

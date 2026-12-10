@@ -146,3 +146,19 @@ export function Tag({ tone, children }: { tone: 'success' | 'primary' | 'muted' 
   }[tone];
   return <span className={cx('whitespace-nowrap rounded-chip px-[11px] py-[5px] text-xs font-extrabold', style)}>{children}</span>;
 }
+
+/** An on/off switch; its label is the setting it turns on. */
+export function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={() => onChange(!on)}
+      className={cx('relative h-7 w-12 flex-none rounded-full transition', on ? 'bg-primary' : 'bg-border-strong')}
+    >
+      <span className={cx('absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all', on ? 'left-6' : 'left-1')} aria-hidden />
+    </button>
+  );
+}

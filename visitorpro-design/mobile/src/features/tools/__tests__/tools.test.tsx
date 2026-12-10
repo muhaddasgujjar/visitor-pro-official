@@ -126,3 +126,29 @@ describe('scenario sheet', () => {
     expect(await screen.findByRole('button', { name: 'Event setup' })).toBeSelected();
   });
 });
+
+describe("the organization's own playbook (W5)", () => {
+  const custom = {
+    purposes: ['Board meeting'],
+    equipmentPurposes: [],
+    rules: [{ label: 'Parking', value: 'Basement only' }],
+    scenarios: [{ id: 'custom-auditor', name: 'Auditor', description: 'Engagement letter first', equipmentPass: false, fields: [], checklist: ['Letter seen'] }],
+  };
+
+  it('shows the scenarios and rules an admin set in the console', async () => {
+    db.current.playbooks.org_crescent = { baseType: 'office', edit: custom, updatedAt: new Date().toISOString(), updatedByName: 'Sara Qureshi' };
+    setType('office');
+    await startApp('/tools');
+    expect(await screen.findByTestId('scenario-custom-auditor')).toHaveTextContent(/Auditor/);
+    expect(screen.queryByTestId(`scenario-${PLAYBOOKS.office.scenarios[0]!.id}`)).toBeNull();
+    expect(screen.getByTestId('tools-rules')).toHaveTextContent(/Basement only/);
+  });
+
+  it('ignores an edit made for another type and uses the type playbook', async () => {
+    db.current.playbooks.org_crescent = { baseType: 'hotel', edit: custom, updatedAt: new Date().toISOString(), updatedByName: 'Sara Qureshi' };
+    setType('office');
+    await startApp('/tools');
+    expect(await screen.findByTestId(`scenario-${PLAYBOOKS.office.scenarios[0]!.id}`)).toBeOnTheScreen();
+    expect(screen.queryByTestId('scenario-custom-auditor')).toBeNull();
+  });
+});

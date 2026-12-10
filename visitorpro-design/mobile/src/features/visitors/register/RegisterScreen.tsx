@@ -9,7 +9,7 @@ import { api, ApiError, friendlyMessage, newIdempotencyKey } from '@/api';
 import type { CreateVisitResponse, Host, IdType, Settings } from '@/api/schema';
 import { FormInput } from '@/components/form/FormInput';
 import { Banner, Button, Card, Checkbox, Chip, ErrorState, Input, LoadingState, Screen, Text, useToast } from '@/components/ui';
-import { getPlaybook } from '@/features/playbooks';
+import { useOrgPlaybook } from '@/features/playbooks/useOrgPlaybook';
 import { parseScenarioDetails } from '@/features/tools/rules';
 import { t, type TranslationKey } from '@/i18n';
 import { useIsOffline } from '@/lib/network';
@@ -91,7 +91,8 @@ function RegisterFlow({ settings, hosts }: { settings: Settings; hosts: Host[] }
   // A scenario from the tools screen pre-fills the name and purpose and carries its answers along.
   const fromScenario = useLocalSearchParams<{ name?: string; purpose?: string; scenario?: string; details?: string }>();
   const [scenario] = useState(() => ({ id: fromScenario.scenario || undefined, details: parseScenarioDetails(fromScenario.details) }));
-  const typePurposes = org ? getPlaybook(org.type).purposes : [];
+  const playbook = useOrgPlaybook();
+  const typePurposes = org ? playbook.purposes : [];
   const purposes = fromScenario.purpose && !typePurposes.includes(fromScenario.purpose) ? [fromScenario.purpose, ...typePurposes] : typePurposes;
   const canOverride = !!role && can(role, 'watchlist.override');
 

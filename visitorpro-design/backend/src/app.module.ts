@@ -36,6 +36,7 @@ import { PassesController } from './passes/passes.controller';
 import { PassesService } from './passes/passes.service';
 import { ReportsController, ReportsService } from './reports/reports.service';
 import { ReportSchedulesController, ReportSchedulesService } from './reports/schedules';
+import { PlaybookController, PlaybookService } from './playbooks/playbook.service';
 import { RequestsController, RequestsService } from './requests/requests.service';
 import { SettingsController, SettingsService } from './settings/settings.controller';
 import { VisitsController } from './visits/visits.controller';
@@ -51,7 +52,7 @@ export class AppModule {
       imports: [LoggerModule.forRoot(pinoParams(env.LOG_LEVEL))],
       controllers: [HealthController, AuthController, ResetLandingController, MeController, OrgsController, MembersController, SettingsController, VisitsController, FilesController, PassesController,
         RequestsController, AlertsController, DevicesController, WatchlistController, EmergencyController,
-        EquipmentController, ReportsController, ReportSchedulesController, AuditController, DataRightsController],
+        EquipmentController, ReportsController, ReportSchedulesController, PlaybookController, AuditController, DataRightsController],
       providers: [
         { provide: ENV, useValue: env },
         { provide: TRANSPORT, useFactory: () => transportFor(env) },
@@ -79,6 +80,7 @@ export class AppModule {
         EquipmentService,
         ReportsService,
         ReportSchedulesService,
+        PlaybookService,
         AuditService,
         LiveGateway,
         DataRightsService,

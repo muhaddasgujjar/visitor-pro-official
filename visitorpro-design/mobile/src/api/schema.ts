@@ -5,7 +5,7 @@
  * generated from that OpenAPI file, and the client and mock server keep the same shapes.
  * ID numbers never travel in full: responses only carry masked values (PRD section 9).
  */
-import type { OrgType } from '@/features/playbooks/types';
+import type { OrgType, Playbook } from '@/features/playbooks/types';
 import type { Role } from '@/lib/permissions';
 
 export type ISODateTime = string;
@@ -528,6 +528,10 @@ export type Report = {
 };
 export type AuditType = 'id_access' | 'passes' | 'admin';
 export type AuditEntry = { id: string; actorId: string; actorName: string; action: string; type: AuditType; targetType: string; targetId: string; summary: string; at: ISODateTime };
+/** W5: the organization's playbook: its type's defaults, or the organization's own edit of them. */
+export type OrgPlaybook = { playbook: Playbook; customized: boolean; updatedAt: ISODateTime | null; updatedByName: string | null };
+/** W5: the editable parts of a playbook (the label, colour, tagline and live rule belong to the type). */
+export type UpdatePlaybookInput = Pick<Playbook, 'purposes' | 'equipmentPurposes' | 'rules' | 'scenarios'>;
 /** W4: audit search. q matches the summary, the actor's name or the action; from <= at < to (ISO times). */
 export type AuditFilters = { type?: AuditType; q?: string; from?: ISODateTime; to?: ISODateTime };
 /**

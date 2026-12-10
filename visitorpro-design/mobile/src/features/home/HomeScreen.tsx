@@ -10,7 +10,7 @@ import { useEmergencyStatus } from '@/features/emergency/queries';
 import { StartEmergencySheet } from '@/features/emergency/StartEmergencySheet';
 import { ROLE_LAYOUT } from '@/features/navigation/tabs';
 import { OrgChip, OrgSwitcherSheet } from '@/features/orgs/OrgSwitcherSheet';
-import { getPlaybook } from '@/features/playbooks';
+import { useOrgPlaybook } from '@/features/playbooks/useOrgPlaybook';
 import { VisitorRow } from '@/features/visitors/components';
 import { formatMinutes } from '@/features/visitors/format';
 import { useVisitSummary } from '@/features/visitors/queries';
@@ -85,9 +85,9 @@ export function HomeScreen() {
   const emergency = useEmergencyStatus().data;
   const summary = useVisitSummary();
   const unread = useUnreadCount().data?.unread ?? 0;
+  const playbook = useOrgPlaybook();
 
   if (!org || !user || !role) return null;
-  const playbook = getPlaybook(org.type);
   const site = org.sites.find((s) => s.id === org.siteId)?.name ?? t('home.allGates');
   const later = (label: string) => toast.show(t('states.comingSoonToast', { name: label }), 'warning');
 

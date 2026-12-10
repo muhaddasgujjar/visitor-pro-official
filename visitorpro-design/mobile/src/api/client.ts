@@ -237,6 +237,12 @@ export function createApiClient(options: ApiClientOptions) {
       },
       get: (key: string) => get<S.SignedFile>(`/files/${id(key)}`),
     },
+    /** W5: the organization's playbook (every member reads it; admins change or reset it). */
+    playbook: {
+      get: () => get<S.OrgPlaybook>('/playbook'),
+      update: (input: S.UpdatePlaybookInput, opts?: RequestOptions) => put<S.OrgPlaybook>('/playbook', input, opts),
+      reset: (opts?: RequestOptions) => del<S.OrgPlaybook>('/playbook', opts),
+    },
     settings: {
       get: () => get<S.Settings>('/settings'),
       update: (input: Partial<S.Settings>, opts?: RequestOptions) => patch<S.Settings>('/settings', input, opts),

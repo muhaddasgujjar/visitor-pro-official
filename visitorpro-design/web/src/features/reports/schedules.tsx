@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react';
 import type { Member, ReportSchedule } from '@/api/schema';
 
 import { useSession } from '~/components/providers';
-import { Button, Card, cx, Empty, ErrorState, Loading, Tag } from '~/components/ui';
+import { Button, Card, cx, Empty, ErrorState, Loading, Switch, Tag } from '~/components/ui';
 import { t } from '~/i18n';
 import { dateTime } from '~/lib/format';
 
@@ -17,21 +17,6 @@ type Draft = { enabled: boolean; recipients: string[] };
 /** What a save would send, or the reason it cannot. */
 export function checkSchedule(d: Draft): { problem: 'reports.schedule.needOne' | null } {
   return { problem: d.enabled && d.recipients.length === 0 ? 'reports.schedule.needOne' : null };
-}
-
-function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      onClick={() => onChange(!on)}
-      className={cx('relative h-7 w-12 flex-none rounded-full transition', on ? 'bg-primary' : 'bg-border-strong')}
-    >
-      <span className={cx('absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all', on ? 'left-6' : 'left-1')} aria-hidden />
-    </button>
-  );
 }
 
 function ScheduleRow({ schedule, admins, meId }: { schedule: ReportSchedule; admins: Member[]; meId: string | undefined }) {

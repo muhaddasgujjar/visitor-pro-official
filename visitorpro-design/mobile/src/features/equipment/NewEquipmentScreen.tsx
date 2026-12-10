@@ -9,7 +9,7 @@ import { ApiError, newIdempotencyKey } from '@/api';
 import { friendlyMessage } from '@/api/errors';
 import type { EquipmentDirection } from '@/api/schema';
 import { Banner, Button, Card, Chip, Icon, IconButton, Input, NotAllowedState, Screen, Text, useToast } from '@/components/ui';
-import { getPlaybook } from '@/features/playbooks';
+import { useOrgPlaybook } from '@/features/playbooks/useOrgPlaybook';
 import { useOrgSettings } from '@/features/visitors/queries';
 import { t, type TranslationKey } from '@/i18n';
 import { useIsOffline } from '@/lib/network';
@@ -73,7 +73,7 @@ function NewPassFlow() {
   const toast = useToast();
   const offline = useIsOffline();
   const saved = useEquipmentSaved();
-  const playbook = getPlaybook(org?.type);
+  const playbook = useOrgPlaybook();
   // The settings answer is the freshest; offline, the organization record from sign-in is used.
   const policy = settings.data?.photoPolicy ?? org?.photoPolicy ?? 'optional';
   const purposes = params.purpose && !playbook.equipmentPurposes.includes(params.purpose) ? [params.purpose, ...playbook.equipmentPurposes] : playbook.equipmentPurposes;

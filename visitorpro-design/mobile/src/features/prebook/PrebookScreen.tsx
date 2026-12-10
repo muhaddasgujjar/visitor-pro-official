@@ -9,7 +9,7 @@ import { api, friendlyMessage, newIdempotencyKey } from '@/api';
 import type { Host, InviteResponse, ShareMessage } from '@/api/schema';
 import { FormInput } from '@/components/form/FormInput';
 import { Banner, Button, Chip, ErrorState, LoadingState, Screen, Text, useToast } from '@/components/ui';
-import { getPlaybook } from '@/features/playbooks';
+import { useOrgPlaybook } from '@/features/playbooks/useOrgPlaybook';
 import { t } from '@/i18n';
 import { useIsOffline } from '@/lib/network';
 import { openShare } from '@/lib/shareMessage';
@@ -41,7 +41,8 @@ function PrebookFlow({ hosts }: { hosts: Host[] }) {
   const toast = useToast();
   const offline = useIsOffline();
   const client = useQueryClient();
-  const purposes = org ? getPlaybook(org.type).purposes : [];
+  const playbook = useOrgPlaybook();
+  const purposes = org ? playbook.purposes : [];
   // The day list is fixed when the screen opens, so it does not shift while the form is filled in.
   const [now] = useState(() => new Date());
   const days = bookingDays(now);

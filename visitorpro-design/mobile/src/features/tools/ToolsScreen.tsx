@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Avatar, Card, EmptyState, Icon, OfflineBanner, Screen, Text } from '@/components/ui';
-import { getPlaybook, type Scenario } from '@/features/playbooks';
+import { type Scenario } from '@/features/playbooks';
+import { useOrgPlaybook } from '@/features/playbooks/useOrgPlaybook';
 import { useVisitSummary } from '@/features/visitors/queries';
 import { t } from '@/i18n';
 import { clock } from '@/lib/clock';
@@ -30,7 +31,7 @@ function useNow(intervalMs = 60_000): Date {
  */
 export function ToolsScreen() {
   const org = useActiveOrg();
-  const playbook = getPlaybook(org?.type);
+  const playbook = useOrgPlaybook();
   const now = useNow();
   const summary = useVisitSummary();
   const [open, setOpen] = useState<Scenario | null>(null);

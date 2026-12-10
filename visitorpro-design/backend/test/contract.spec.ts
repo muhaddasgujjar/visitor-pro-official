@@ -14,7 +14,7 @@ import { freshOrg, googleToken, newAccount, sqlAs, startApp, touched, type TestA
 
 type Spec = { paths: Record<string, Record<string, { 'x-milestone'?: string }>> };
 const spec = openapiDocument() as Spec;
-const IMPLEMENTED = ['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'W2', 'W4', 'SSO', 'CARD'];
+const IMPLEMENTED = ['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'W2', 'W4', 'W5', 'SSO', 'CARD'];
 const implementedOps = Object.entries(spec.paths).flatMap(([path, ops]) =>
   Object.entries(ops)
     .filter(([, op]) => typeof op === 'object' && op && IMPLEMENTED.includes(op['x-milestone'] ?? ''))
@@ -145,6 +145,11 @@ it('answers every implemented route as the contract says', async () => {
   const auditPage = await t.call('GET', '/audit', { ...admin, query: { limit: '2' } });
   await t.call('GET', '/audit', { ...admin, query: { type: 'passes', cursor: auditPage.body.nextCursor } });
   await t.call('GET', '/audit/export', { ...admin, query: { type: 'id_access' } });
+  // W5: the organization's playbook.
+  const pb = await t.call('GET', '/playbook', { token: o.guard.token, org: o.orgId });
+  const { purposes, equipmentPurposes, rules, scenarios } = pb.body.playbook;
+  await t.call('PUT', '/playbook', { ...admin, body: { purposes, equipmentPurposes, rules, scenarios } });
+  await t.call('DELETE', '/playbook', admin);
   // W4: report schedules and audit search.
   await t.call('GET', '/reports/schedules', admin);
   await t.call('PUT', '/reports/schedules/weekly', { ...admin, body: { enabled: true, recipients: [o.admin.id] } });

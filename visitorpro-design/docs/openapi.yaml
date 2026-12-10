@@ -1624,6 +1624,61 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ExportResponse' }
         default: { $ref: '#/components/responses/Error' }
+  /playbook:
+    get:
+      tags: [Playbook]
+      operationId: getPlaybook
+      x-milestone: W5
+      description: |
+        The organization's playbook (CLAUDE.md rule 5): its type's defaults with the organization's
+        own visit purposes, equipment purposes, house rules and scenarios when an admin changed them.
+        Every member reads it; the app builds its screens from it.
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+      responses:
+        '200':
+          description: The playbook
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrgPlaybook' }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Playbook]
+      operationId: putPlaybook
+      x-milestone: W5
+      x-permission: org.manage
+      description: Replaces the editable parts. Writes `playbook.update`.
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdatePlaybookInput' }
+      responses:
+        '200':
+          description: The playbook
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrgPlaybook' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Playbook]
+      operationId: resetPlaybook
+      x-milestone: W5
+      x-permission: org.manage
+      description: Back to the type's defaults. Writes `playbook.reset` when there was an edit.
+      parameters:
+        - { $ref: '#/components/parameters/XOrgId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '200':
+          description: The playbook
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrgPlaybook' }
+        default: { $ref: '#/components/responses/Error' }
   /reports/schedules:
     get:
       tags: [Reports]
@@ -2890,6 +2945,65 @@ components:
         targetId: { type: string }
         summary: { type: string }
         at: { $ref: '#/components/schemas/DateTime' }
+    PlaybookScenario:
+      type: object
+      unevaluatedProperties: false
+      required: [id, name, description, equipmentPass, fields, checklist]
+      properties:
+        id: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,39}$' }
+        name: { type: string, minLength: 1, maxLength: 60 }
+        description: { type: string, maxLength: 160 }
+        equipmentPass: { type: boolean }
+        fields:
+          type: array
+          maxItems: 8
+          items:
+            type: object
+            unevaluatedProperties: false
+            required: [label, placeholder]
+            properties:
+              label: { type: string, minLength: 1, maxLength: 40 }
+              placeholder: { type: string, maxLength: 60 }
+        checklist: { type: array, maxItems: 12, items: { type: string, minLength: 1, maxLength: 120 } }
+    PlaybookRule:
+      type: object
+      unevaluatedProperties: false
+      required: [label, value]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 40 }
+        value: { type: string, minLength: 1, maxLength: 120 }
+    Playbook:
+      type: object
+      required: [type, label, color, tagline, equipmentPasses, equipmentPurposes, purposes, rules, scenarios]
+      properties:
+        type: { $ref: '#/components/schemas/OrgType' }
+        label: { type: string }
+        color: { type: string }
+        tagline: { type: string }
+        equipmentPasses: { type: boolean }
+        equipmentPurposes: { type: array, items: { type: string } }
+        purposes: { type: array, items: { type: string } }
+        rules: { type: array, items: { $ref: '#/components/schemas/PlaybookRule' } }
+        live: { type: object, description: The live status row (visiting hours, pickup window, capacity) }
+        scenarios: { type: array, items: { $ref: '#/components/schemas/PlaybookScenario' } }
+    OrgPlaybook:
+      type: object
+      unevaluatedProperties: false
+      required: [playbook, customized, updatedAt, updatedByName]
+      properties:
+        playbook: { $ref: '#/components/schemas/Playbook' }
+        customized: { type: boolean }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedByName: { type: [string, 'null'] }
+    UpdatePlaybookInput:
+      type: object
+      unevaluatedProperties: false
+      required: [purposes, equipmentPurposes, rules, scenarios]
+      properties:
+        purposes: { type: array, minItems: 1, maxItems: 20, items: { type: string, minLength: 1, maxLength: 60 } }
+        equipmentPurposes: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 60 } }
+        rules: { type: array, maxItems: 12, items: { $ref: '#/components/schemas/PlaybookRule' } }
+        scenarios: { type: array, minItems: 1, maxItems: 20, items: { $ref: '#/components/schemas/PlaybookScenario' } }
     ReportSchedule:
       type: object
       unevaluatedProperties: false

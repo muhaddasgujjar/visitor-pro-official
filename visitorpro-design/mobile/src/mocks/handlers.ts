@@ -555,6 +555,50 @@ export function buildReport(orgId: string, range: S.ReportRange, now: Date): S.R
   };
 }
 
+/** W5: the organization's playbook; an edit made for another type is kept but not used. */
+function orgPlaybook(org: S.Organization): S.OrgPlaybook {
+  const base = getPlaybook(org.type);
+  const own = db.current.playbooks[org.id];
+  if (!own || own.baseType !== org.type) return { playbook: base, customized: false, updatedAt: null, updatedByName: null };
+  return { playbook: { ...base, ...own.edit }, customized: true, updatedAt: own.updatedAt, updatedByName: own.updatedByName };
+}
+
+/** The API's playbook checks (backend src/playbooks), returning the trimmed edit or what is wrong. */
+export function checkPlaybook(body: unknown): S.UpdatePlaybookInput | string {
+  const b = body as Partial<S.UpdatePlaybookInput>;
+  const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim().length > 0 && v.trim().length <= max ? v.trim() : null);
+  const list = (v: unknown, min: number, what: string): string[] | string => {
+    if (!Array.isArray(v)) return `${what}s must be a list`;
+    const out = v.map((x) => text(x, 60));
+    if (out.some((x) => x === null)) return `${what} must be 1 to 60 characters`;
+    if (out.length < min) return `Keep at least ${min} ${what.toLowerCase()}`;
+    if (out.length > 20) return `At most 20 ${what.toLowerCase()}s`;
+    if (new Set(out.map((x) => x!.toLowerCase())).size !== out.length) return `${what}s are listed twice`;
+    return out as string[];
+  };
+  const purposes = list(b.purposes, 1, 'Visit purpose');
+  if (typeof purposes === 'string') return purposes;
+  const equipmentPurposes = list(b.equipmentPurposes, 0, 'Equipment purpose');
+  if (typeof equipmentPurposes === 'string') return equipmentPurposes;
+  if (!Array.isArray(b.rules) || b.rules.length > 12) return 'At most 12 house rules';
+  const rules = b.rules.map((r) => ({ label: text(r?.label, 40), value: text(r?.value, 120) }));
+  if (rules.some((r) => !r.label || !r.value)) return 'Each house rule needs a name and a rule';
+  if (!Array.isArray(b.scenarios) || b.scenarios.length < 1 || b.scenarios.length > 20) return 'Keep 1 to 20 scenarios';
+  const scenarios: S.UpdatePlaybookInput['scenarios'] = [];
+  for (const sc of b.scenarios) {
+    const name = text(sc?.name, 60);
+    if (!name || typeof sc.id !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,39}$/.test(sc.id)) return 'Each scenario needs a name';
+    if (!Array.isArray(sc.fields) || sc.fields.length > 8 || !Array.isArray(sc.checklist) || sc.checklist.length > 12) return 'At most 8 fields and 12 checklist items a scenario';
+    const fields = sc.fields.map((f) => ({ label: text(f?.label, 40), placeholder: typeof f?.placeholder === 'string' ? f.placeholder.trim().slice(0, 60) : '' }));
+    const checklist = sc.checklist.map((c) => text(c, 120));
+    if (fields.some((f) => !f.label) || checklist.some((c) => !c)) return 'Fields and checklist items cannot be empty';
+    scenarios.push({ id: sc.id, name, description: String(sc.description ?? '').trim().slice(0, 160), equipmentPass: sc.equipmentPass === true, fields: fields as { label: string; placeholder: string }[], checklist: checklist as string[] });
+  }
+  const names = scenarios.map((x) => x.name.toLowerCase());
+  if (new Set(names).size !== names.length || new Set(scenarios.map((x) => x.id)).size !== scenarios.length) return 'Scenarios are listed twice';
+  return { purposes, equipmentPurposes, rules: rules as { label: string; value: string }[], scenarios };
+}
+
 const REPORT_RANGES: readonly S.ReportRange[] = ['daily', 'weekly', 'monthly'];
 
 function schedulesOf(orgId: string): S.ReportSchedule[] {
@@ -1727,6 +1771,25 @@ export const handlers = [
   http.get(url('/reports/export'), orgRoute({ action: 'reports.view' }, ({ url: u }) =>
     json({ url: `${MOCK_API_BASE}/files/reports%2F${u.searchParams.get('range') ?? 'daily'}.pdf?sig=mock`, expiresIn: 60 } satisfies S.ExportResponse),
   )),
+
+  // W5: the organization's playbook (its type's defaults, or its own edit of them).
+  http.get(url('/playbook'), orgRoute({}, ({ org }) => json(orgPlaybook(org)))),
+
+  http.put(url('/playbook'), orgRoute({ action: 'org.manage' }, ({ org, body, user }) => {
+    const edit = checkPlaybook(body);
+    if (typeof edit === 'string') return fail(400, 'validation', edit);
+    db.current.playbooks[org.id] = { baseType: org.type, edit, updatedAt: nowIso(), updatedByName: user.name };
+    audit(org.id, user, 'playbook.update', 'admin', 'org', org.id, `${firstName(user.name)} updated the playbook: ${edit.scenarios.length} scenarios, ${edit.purposes.length} visit purposes`);
+    return json(orgPlaybook(org));
+  })),
+
+  http.delete(url('/playbook'), orgRoute({ action: 'org.manage' }, ({ org, user }) => {
+    if (db.current.playbooks[org.id]) {
+      delete db.current.playbooks[org.id];
+      audit(org.id, user, 'playbook.reset', 'admin', 'org', org.id, `${firstName(user.name)} reset the playbook to the defaults`);
+    }
+    return json(orgPlaybook(org));
+  })),
 
   // W4: scheduled report emails. The mock sends nothing; it keeps the schedule and its next time.
   http.get(url('/reports/schedules'), orgRoute({ action: 'reports.view' }, ({ org }) => json(schedulesOf(org.id)))),
