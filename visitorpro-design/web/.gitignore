@@ -42,3 +42,8 @@ next-env.d.ts
 
 # The example file is committed; real ones are not.
 !.env.example
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/

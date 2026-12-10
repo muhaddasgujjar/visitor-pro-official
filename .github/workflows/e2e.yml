@@ -1,0 +1,94 @@
+name: End-to-end
+
+# The web console against the whole stack: the API, worker, Postgres, Redis and the S3 store from
+# visitorpro-design/backend/docker-compose.yml, with the development seed. No .env exists here, so
+# every message is printed to the API log and nothing is sent.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'visitorpro-design/web/**'
+      - 'visitorpro-design/backend/**'
+      - 'visitorpro-design/docs/openapi.yaml'
+      - 'visitorpro-design/tokens/**'
+      - 'visitorpro-design/mobile/src/api/**'
+      - 'visitorpro-design/mobile/src/i18n/**'
+      - 'visitorpro-design/mobile/src/lib/**'
+      - 'visitorpro-design/mobile/src/features/playbooks/**'
+      - '.github/workflows/e2e.yml'
+  pull_request:
+    paths:
+      - 'visitorpro-design/web/**'
+      - 'visitorpro-design/backend/**'
+      - 'visitorpro-design/docs/openapi.yaml'
+      - 'visitorpro-design/tokens/**'
+      - 'visitorpro-design/mobile/src/api/**'
+      - 'visitorpro-design/mobile/src/i18n/**'
+      - 'visitorpro-design/mobile/src/lib/**'
+      - 'visitorpro-design/mobile/src/features/playbooks/**'
+      - '.github/workflows/e2e.yml'
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: Playwright against the stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start the stack
+        working-directory: visitorpro-design/backend
+        run: |
+          docker compose up -d --build api worker
+          for i in $(seq 1 120); do
+            curl -sf -o /dev/null http://localhost:3000/v1/health && { echo "API is up"; exit 0; }
+            sleep 2
+          done
+          docker compose logs --tail 200 api db-init; exit 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: visitorpro-design/web/package-lock.json
+
+      - name: Build and start the console
+        working-directory: visitorpro-design/web
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:3000/v1
+          NEXT_PUBLIC_FILES_ORIGIN: http://localhost:8333
+        run: |
+          npm ci
+          npm run build
+          (npm start > console.log 2>&1 &)
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://localhost:3001/sign-in && { echo "console is up"; exit 0; }
+            sleep 1
+          done
+          cat console.log; exit 1
+
+      # Uses the runner's Google Chrome (channel: 'chrome' in playwright.config.ts): no browser download.
+      - name: End-to-end tests
+        working-directory: visitorpro-design/web
+        run: npm run e2e
+
+      - name: Logs on failure
+        if: failure()
+        working-directory: visitorpro-design/backend
+        run: docker compose logs --tail 200 api worker db-init
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            visitorpro-design/web/playwright-report
+            visitorpro-design/web/test-results
+          retention-days: 7

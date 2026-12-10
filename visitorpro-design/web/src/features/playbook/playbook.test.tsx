@@ -78,7 +78,7 @@ it('moves a scenario and discards unsaved changes', async () => {
   renderWith(session, <PlaybookEditor />);
   const user = userEvent.setup();
   const [a, b] = PLAYBOOKS.office.scenarios;
-  await user.click(await screen.findByRole('button', { name: `Move ${b!.name} up` }));
+  await user.click(await screen.findByRole('button', { name: `Move up: ${b!.name}` }));
   const groups = screen.getAllByRole('group').filter((g) => g.tagName === 'FIELDSET');
   expect(groups[0]).toHaveAccessibleName(b!.name);
   expect(groups[1]).toHaveAccessibleName(a!.name);

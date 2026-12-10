@@ -8,16 +8,24 @@ It talks to the same API as the mobile app ([`../backend`](../backend)) through 
 map, the English strings and, in tests, the mock API). Only modules with no React Native or Expo code
 may be imported that way; ESLint enforces the list in `eslint.config.mjs`.
 
-Built so far:
+What it does (milestones W1–W6):
 
-- **W1:** sign-in, forgot password, the session, organization switching, the console shell from the
-  design (`../design/canvas/Dashboard.dc.html`) and the dashboard: four stat cards, the live visitor
-  log (on site, expected, left) and visitors by hour (roles that see reports), live over the API's
-  WebSocket with polling every 30 seconds as the fallback.
-
-The plan for the rest (visitors table and export, pre-booking and bulk invites, equipment passes,
-team, watchlist, reports and scheduled email, audit log, playbook editor, settings and retention, and
-the front-desk screen) is W2–W6.
+- **Dashboard (W1):** four stat cards, the live visitor log (on site, expected, left) and visitors by
+  hour, live over the API's WebSocket with polling every 30 seconds as the fallback. Sign-in, forgot
+  password, the session and organization switching.
+- **Visitors and pre-registrations (W2):** the visitors table with filters, search, a detail drawer,
+  the audited ID reveal and CSV export; pre-booking and bulk invites from a CSV file.
+- **Equipment passes, team, watchlist (W3).**
+- **Reports and audit log (W4):** daily, weekly and monthly reports with charts and a PDF, report
+  emails on a schedule, and audit log search and CSV export.
+- **Playbook and settings (W5):** the organization's own visit purposes, house rules and scenarios
+  (questions and checklists), with reset to the type's defaults; visitor policies, ID retention,
+  equipment pass photos, capacity and the end of the working day.
+- **Front desk (W6):** `/front-desk`, a full-screen page for a reception display or a touch screen.
+  Today's arrivals and who is on site, check-in and check-out in one tap, and lookup by pass number
+  or visitor code. Because the screen can face the lobby it shows first names and an initial by
+  default ("Hide surnames", remembered per display), never phone or ID numbers. It clears what the
+  last person typed after two quiet minutes and keeps the display awake where the browser allows.
 
 ## Run it
 
@@ -49,6 +57,25 @@ npm run build
 ```
 
 CI runs the same steps (`.github/workflows/web-ci.yml`), installing only this folder.
+
+## End-to-end tests
+
+`e2e/` holds Playwright tests that drive the production build against the real stack: sign-in and
+sign-out, the guard hand-off, a pre-registered visitor checked in and out at the front desk, and an
+accessibility scan (axe, WCAG 2.2 AA; serious and critical problems fail) of every console page.
+
+```sh
+cd ../backend && docker compose up -d --build     # the API with the development seed
+cd ../web
+NEXT_PUBLIC_API_URL=http://localhost:3000/v1 npm run build && npm start &
+npm run e2e
+```
+
+They use the installed Google Chrome, so Playwright needs no browser download. Each test makes the
+visitors it needs through the API, with WhatsApp invites only: with `MAIL_TRANSPORT=live` in
+`../backend/.env` an email invite would really be sent. `E2E_BASE_URL`, `E2E_API_URL` and
+`E2E_PASSWORD` point the tests elsewhere. CI runs them on a fresh stack
+(`.github/workflows/e2e.yml`).
 
 ## How the session works
 
@@ -88,3 +115,4 @@ The theme comes from `../tokens/tokens.json`, the file the mobile app uses. Afte
 - `src/lib/` — session, live connection, CSP, config, formatting.
 - `src/i18n/` — every visible string, through `t()`.
 - `src/test/` — test harness: the real session routes against the mobile mock API.
+- `e2e/` — Playwright tests against the running stack.

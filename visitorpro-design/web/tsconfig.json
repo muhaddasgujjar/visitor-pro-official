@@ -51,6 +51,8 @@
     "src/**/*.tsx",
     "scripts/**/*.mjs",
     "vitest.config.mts",
+    "playwright.config.ts",
+    "e2e/**/*.ts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],

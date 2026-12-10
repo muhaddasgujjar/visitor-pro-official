@@ -63,6 +63,12 @@ const ICON_PATHS: Record<NavIcon, ReactNode> = {
       <path d="M14 3v5h5M9 12h7M9 16h7" />
     </>
   ),
+  screen: (
+    <>
+      <rect x="2" y="4" width="20" height="13" rx="2" />
+      <path d="M8 21h8M12 17v4" />
+    </>
+  ),
   book: (
     <>
       <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
@@ -186,7 +192,8 @@ function NotAllowed() {
   return <p className="rounded-[22px] border border-border bg-surface p-8 text-center text-sm font-semibold text-muted">{t('shell.notAllowed')}</p>;
 }
 
-function Allowed({ needs, children }: { needs: Action; children: ReactNode }) {
+/** Renders children only for a role that may do `needs`; says so otherwise. */
+export function Allowed({ needs, children }: { needs: Action; children: ReactNode }) {
   const role = useSession((s) => s.orgs.find((o) => o.id === s.orgId)?.role);
   return role && can(role, needs) ? children : <NotAllowed />;
 }
