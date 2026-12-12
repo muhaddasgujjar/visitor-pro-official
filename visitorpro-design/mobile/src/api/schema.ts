@@ -73,7 +73,8 @@ export type UpdateMeInput = Partial<Pick<User, 'name' | 'phone' | 'title' | 'ava
 /** Contract addition for Milestone 2: POST /auth/change-password. */
 export type ChangePasswordInput = { currentPassword: string; newPassword: string };
 /** Milestone 8: always answered 202, whether or not an account has the email (no account discovery). */
-export type ForgotPasswordInput = { email: string };
+/** Exactly one of the two: people sign in with a username, so either finds the account. */
+export type ForgotPasswordInput = { email: string } | { username: string };
 /** The token comes from the emailed link; single use, 30 minutes. */
 export type ResetPasswordInput = { token: string; newPassword: string };
 export type AuthTokens = { accessToken: string; refreshToken: string; expiresIn: number };

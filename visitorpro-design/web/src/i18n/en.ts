@@ -15,12 +15,13 @@ export const en = {
   'signIn.ended.other': 'Your session ended. Sign in again.',
 
   'forgot.title': 'Reset your password',
-  'forgot.subtitle': 'Enter the email on your account and we will send a reset link.',
-  'forgot.email': 'Email',
+  'forgot.subtitle': 'Enter your username or the email on your account and we will email a reset link.',
+  'forgot.email': 'Username or email',
   'forgot.submit': 'Send reset link',
-  'forgot.sent': 'If an account uses {{email}}, a reset link is on its way. It works once and for 30 minutes.',
+  'forgot.sent': 'If an account matches {{email}}, a reset link is on its way to its email. It works once and for 30 minutes.',
   'forgot.back': 'Back to sign in',
   'forgot.invalidEmail': 'Enter a valid email address.',
+  'forgot.required': 'Enter your username or email.',
 
   'nav.label': 'Main',
   'nav.overview': 'Dashboard',

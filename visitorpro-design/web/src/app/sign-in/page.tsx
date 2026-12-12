@@ -57,7 +57,7 @@ function SignInForm() {
         {busy ? t('signIn.submitting') : t('signIn.submit')}
       </Button>
       <p className="mt-5 text-center text-sm">
-        <Link href="/forgot-password" className="font-bold text-primary hover:underline">
+        <Link href={username.trim() ? `/forgot-password?username=${encodeURIComponent(username.trim())}` : '/forgot-password'} className="font-bold text-primary hover:underline">
           {t('signIn.forgot')}
         </Link>
       </p>

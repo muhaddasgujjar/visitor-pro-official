@@ -18,8 +18,10 @@ export function mockDecideJoinRequest(requestId: string, decision: 'approve' | '
 }
 
 /** Milestone 8: the token in the newest reset email sent to an address, as if the user opened it. */
-export function mockLatestResetToken(email: string): string | null {
-  const to = email.trim().toLowerCase();
+export function mockLatestResetToken(login: string): string | null {
+  const typed = login.trim().toLowerCase();
+  // A username stands for the account's email.
+  const to = typed.includes('@') ? typed : (db.current.users.find((u) => u.username === typed)?.email ?? typed);
   const message = [...db.current.messages].reverse().find((m) => m.to === to && m.channel === 'email' && m.text.includes('reset-password?token='));
   return message?.text.match(/token=([^\s]+)/)?.[1] ?? null;
 }

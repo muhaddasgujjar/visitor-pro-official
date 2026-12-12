@@ -21,7 +21,7 @@ describe('forgot password (Milestone 8, FR-02)', () => {
   it('opens from the log-in screen and sends a reset link to the account email', async () => {
     await startApp('/login');
     await fireEvent.press(await screen.findByTestId('login-forgot'));
-    expect(await screen.findByText('Enter your work email and we will send you a link to reset it.')).toBeOnTheScreen();
+    expect(await screen.findByText('Enter your username or work email and we will email you a link to reset it.')).toBeOnTheScreen();
     await askForLink('HamzaAli@Example.com ');
     expect(await screen.findByText('Check your inbox')).toBeOnTheScreen();
     expect(screen.getByText(/It expires in 30 minutes/)).toBeOnTheScreen();
@@ -31,10 +31,32 @@ describe('forgot password (Milestone 8, FR-02)', () => {
     expect(await screen.findByTestId('login-screen')).toBeOnTheScreen();
   });
 
+  it('fills in the username typed on the log-in screen and mails that account', async () => {
+    await startApp('/login');
+    await fireEvent.changeText(await screen.findByTestId('login-username'), ' Hamza.Ali ');
+    await fireEvent.press(screen.getByTestId('login-forgot'));
+    expect(await screen.findByTestId('forgot-email')).toHaveDisplayValue('Hamza.Ali');
+    await fireEvent.press(screen.getByTestId('forgot-submit'));
+    expect(await screen.findByText('Check your inbox')).toBeOnTheScreen();
+    expect(resetEmails(HAMZA_EMAIL)).toHaveLength(1);
+  });
+
+  it('asks for a username or email when the field is empty, and sends nothing', async () => {
+    await startApp('/login');
+    await fireEvent.press(await screen.findByTestId('login-forgot'));
+    await fireEvent.press(await screen.findByTestId('forgot-submit'));
+    expect(await screen.findByText('Enter your username or email.')).toBeOnTheScreen();
+    expect(screen.queryByText('Check your inbox')).toBeNull();
+    expect(db.current.messages).toHaveLength(0);
+  });
+
   it('answers the same for an unknown email, so it cannot be used to find accounts', async () => {
     await startApp('/forgot-password');
     await askForLink('nobody@example.com');
     expect(await screen.findByText('Check your inbox')).toBeOnTheScreen();
+    expect(db.current.messages).toHaveLength(0);
+    const client = anonymousClient();
+    await expect(client.auth.forgotPassword({ username: 'no.such.user' })).resolves.toBeUndefined();
     expect(db.current.messages).toHaveLength(0);
     expect(screen.queryByTestId('forgot-mock-open')).toBeNull();
   });

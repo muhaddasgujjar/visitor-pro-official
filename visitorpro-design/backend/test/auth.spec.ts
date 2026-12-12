@@ -153,6 +153,22 @@ describe('log-out and passwords', () => {
     expect((await t.call('POST', '/auth/password/forgot', { body: { email: 'bad' } })).body.code).toBe('validation');
   });
 
+  it('takes a username too: mails the account email, and an unknown username gets the same 202', async () => {
+    const before = t.mailer.outbox.length;
+    expect((await t.call('POST', '/auth/password/forgot', { body: { username: 'no.such.user' } })).status).toBe(202);
+    expect(t.mailer.outbox.length).toBe(before);
+    const p = await newAccount(t);
+    expect((await t.call('POST', '/auth/password/forgot', { body: { username: ` ${p.username.toUpperCase()} ` } })).status).toBe(202);
+    const mail = t.mailer.outbox.at(-1)!;
+    expect(mail.to).toBe(`${p.username}@example.com`);
+    const token = /token=([\w-]+)/.exec(mail.text)![1]!;
+    expect((await t.call('POST', '/auth/password/reset', { body: { token, newPassword: 'by-username-1' } })).status).toBe(204);
+    expect((await login(p.username, 'by-username-1')).status).toBe(200);
+    // One of the two, not both and not neither.
+    expect((await t.call('POST', '/auth/password/forgot', { body: {} })).body.code).toBe('validation');
+    expect((await t.call('POST', '/auth/password/forgot', { body: { username: p.username, email: `${p.username}@example.com` } })).body.code).toBe('validation');
+  });
+
   it('resets once with a 30-minute link and ends every session', async () => {
     const p = await newAccount(t);
     await t.call('POST', '/auth/password/forgot', { body: { email: `${p.username}@example.com` } });

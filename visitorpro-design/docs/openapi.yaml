@@ -216,8 +216,8 @@ paths:
       x-milestone: B1
       security: []
       description: |
-        Always 202 for a valid email, whether or not an account has it. Three requests per email
-        per 15 minutes, then 429 `rate_limited`. The email holds
+        Takes the account's email or its username. Always 202 for a valid request, whether or not an
+        account matches. Three requests per email per 15 minutes, then 429 `rate_limited`. The email holds
         `visitorpro://reset-password?token=…`, valid for 30 minutes and once.
       parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
       requestBody:
@@ -2015,10 +2015,18 @@ components:
         currentPassword: { type: string }
         newPassword: { type: string, minLength: 8, maxLength: 200 }
     ForgotPasswordInput:
-      type: object
-      required: [email]
-      properties:
-        email: { type: string, format: email }
+      description: Exactly one of email or username.
+      oneOf:
+        - type: object
+          required: [email]
+          additionalProperties: false
+          properties:
+            email: { type: string, format: email }
+        - type: object
+          required: [username]
+          additionalProperties: false
+          properties:
+            username: { type: string, minLength: 1, maxLength: 100 }
     ResetPasswordInput:
       type: object
       required: [token, newPassword]

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
-import { router, useCanGoBack } from 'expo-router';
+import { router, useCanGoBack, useLocalSearchParams } from 'expo-router';
 import { useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
@@ -12,7 +12,7 @@ import { t } from '@/i18n';
 import { useIsOffline } from '@/lib/network';
 import { colors, spacing } from '@/theme';
 
-import { forgotSchema, type ForgotValues } from './forms';
+import { forgotBody, forgotSchema, type ForgotValues } from './forms';
 
 function goToLogin(canGoBack: boolean) {
   if (canGoBack) router.back();
@@ -20,18 +20,20 @@ function goToLogin(canGoBack: boolean) {
 }
 
 /**
- * Forgot password (FR-02, canvas FORGOT): asks for the work email, then always says "Check your inbox",
- * whether or not an account has that email, so the screen cannot be used to find accounts.
+ * Forgot password (FR-02, canvas FORGOT): asks for the username or work email (the username typed on
+ * the log-in screen is filled in), then always says "Check your inbox", whether or not an account
+ * matches, so the screen cannot be used to find accounts.
  */
 export function ForgotPasswordScreen() {
   const canGoBack = useCanGoBack();
   const offline = useIsOffline();
-  const { control, handleSubmit, getValues } = useForm<ForgotValues>({ resolver: zodResolver(forgotSchema), defaultValues: { email: '' } });
-  const send = useMutation({ mutationFn: (v: ForgotValues) => api.auth.forgotPassword({ email: v.email }) });
+  const { username } = useLocalSearchParams<{ username?: string }>();
+  const { control, handleSubmit, getValues } = useForm<ForgotValues>({ resolver: zodResolver(forgotSchema), defaultValues: { login: username?.trim() ?? '' } });
+  const send = useMutation({ mutationFn: (v: ForgotValues) => api.auth.forgotPassword(forgotBody(v.login)) });
   const submit = () => void handleSubmit((v) => send.mutate(v))();
 
   if (send.isSuccess) {
-    const mockToken = usingMockApi ? loadMockServer().mockLatestResetToken(getValues('email')) : null;
+    const mockToken = usingMockApi ? loadMockServer().mockLatestResetToken(getValues('login')) : null;
     return (
       <Screen testID="forgot-sent" footer={<Button label={t('forgot.backToLogin')} onPress={() => goToLogin(canGoBack)} testID="forgot-back-login" />}>
         <View style={styles.sent}>
@@ -80,15 +82,15 @@ export function ForgotPasswordScreen() {
       {send.error ? <Banner tone="danger" text={friendlyMessage(send.error)} testID="forgot-error" /> : null}
       <FormInput
         control={control}
-        name="email"
+        name="login"
         label={t('forgot.email')}
         placeholder={t('forgot.emailPlaceholder')}
         icon="mail"
         keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
-        autoComplete="email"
-        textContentType="emailAddress"
+        autoComplete="username"
+        textContentType="username"
         onSubmitEditing={submit}
         testID="forgot-email"
       />

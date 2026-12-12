@@ -794,8 +794,17 @@ export const handlers = [
   // Milestone 8: forgot password (FR-02). The answer never says whether the email has an account.
   http.post(url('/auth/password/forgot'), async ({ request }) =>
     withIdempotency(request, publicScope(request), async () => {
-      const b = await readBody<S.ForgotPasswordInput>(request);
-      const email = str(b.email).trim().toLowerCase();
+      const b = await readBody<{ email?: unknown; username?: unknown }>(request);
+      // Like the real API: exactly one of email or username; an unknown username gets the same 202.
+      if ((b.email === undefined) === (b.username === undefined)) return fail(400, 'validation', 'Send an email or a username');
+      let email = str(b.email).trim().toLowerCase();
+      if (b.username !== undefined) {
+        const name = str(b.username).trim().toLowerCase();
+        if (!name) return fail(400, 'validation', 'Enter a username');
+        const owner = db.current.users.find((u) => u.username === name);
+        if (!owner?.email) return new HttpResponse(null, { status: 202 });
+        email = owner.email;
+      }
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail(400, 'validation', 'Enter a valid email address');
       const now = Date.now();
       const recent = (db.current.resetRequests.get(email) ?? []).filter((at) => now - at < RESET_WINDOW_MS);

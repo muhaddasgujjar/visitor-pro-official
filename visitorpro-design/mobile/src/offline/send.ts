@@ -28,9 +28,11 @@ async function uploadPhoto(purpose: UploadPurpose, uri: string, orgId: string): 
 }
 
 /**
- * Registers a walk-in: uploads the ID photo, then the visitor photo, then creates the visit. Each
- * uploaded key is handed to `saved` at once, so after a dropped connection only what is missing is sent.
- * Used live and by the offline queue; `localAt` is set only for a registration saved offline.
+ * Registers a walk-in: uploads the ID photo and the visitor photo side by side (each upload is a few
+ * round trips to a distant server, so running them together roughly halves the wait), then creates the
+ * visit. The keys that did upload are handed to `saved` before any failure is passed on, so after a
+ * dropped connection only what is missing is sent. Used live and by the offline queue; `localAt` is set
+ * only for a registration saved offline.
  */
 export async function sendRegistration(
   payload: RegisterPayload,
@@ -38,13 +40,16 @@ export async function sendRegistration(
   saved?: (next: RegisterPayload) => Promise<void>,
 ): Promise<CreateVisitResponse> {
   let p = payload;
-  if (p.idPhoto && !p.idPhoto.key) {
-    p = { ...p, idPhoto: { ...p.idPhoto, key: await uploadPhoto('id_image', p.idPhoto.uri, orgId) } };
-    await saved?.(p);
-  }
-  if (p.photo && !p.photo.key) {
-    p = { ...p, photo: { ...p.photo, key: await uploadPhoto('visitor_photo', p.photo.uri, orgId) } };
-    await saved?.(p);
+  const idUpload = p.idPhoto && !p.idPhoto.key ? uploadPhoto('id_image', p.idPhoto.uri, orgId) : null;
+  const photoUpload = p.photo && !p.photo.key ? uploadPhoto('visitor_photo', p.photo.uri, orgId) : null;
+  if (idUpload || photoUpload) {
+    const [idKey, photoKey] = await Promise.allSettled([idUpload, photoUpload]);
+    if (p.idPhoto && idKey.status === 'fulfilled' && idKey.value) p = { ...p, idPhoto: { ...p.idPhoto, key: idKey.value } };
+    if (p.photo && photoKey.status === 'fulfilled' && photoKey.value) p = { ...p, photo: { ...p.photo, key: photoKey.value } };
+    if (p !== payload) await saved?.(p);
+    // A missing photo file outranks a network error: waiting will not bring the file back.
+    const failures = [idKey, photoKey].filter((r): r is PromiseRejectedResult => r.status === 'rejected').map((r) => r.reason as unknown);
+    if (failures.length) throw failures.find((e) => e instanceof PhotoMissingError) ?? failures[0];
   }
   return api.visits.create(
     { ...p.input, idImageKey: p.idPhoto?.key ?? undefined, photoKey: p.photo?.key ?? undefined, at: localAt },

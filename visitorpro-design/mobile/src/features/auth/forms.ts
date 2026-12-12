@@ -40,8 +40,18 @@ export const changePasswordSchema = z
 export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
 
 /** Typed on a phone keyboard: spaces and capitals around the address are forgiven. */
-export const forgotSchema = z.object({ email: z.string().trim().toLowerCase().pipe(z.email({ error: () => t('validation.email') })) });
+/** Username or email: anything with an @ must be a valid email. */
+export const forgotSchema = z.object({
+  login: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, { error: () => t('forgot.loginRequired') })
+    .refine((v) => !v.includes('@') || z.email().safeParse(v).success, { error: () => t('validation.email') }),
+});
 export type ForgotValues = z.infer<typeof forgotSchema>;
+/** The request body for what was typed. */
+export const forgotBody = (login: string) => (login.includes('@') ? { email: login } : { username: login });
 
 export const resetSchema = z
   .object({ newPassword: passwordRule, confirm: z.string() })

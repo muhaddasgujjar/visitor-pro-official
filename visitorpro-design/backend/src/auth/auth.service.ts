@@ -43,7 +43,11 @@ const signupInput = z.object({
 const loginInput = z.object({ username: z.string().trim().toLowerCase().max(100), password: z.string().max(MAX_PASSWORD) });
 const refreshInput = z.object({ refreshToken: z.string().min(1).max(200) });
 const changeInput = z.object({ currentPassword: z.string().max(MAX_PASSWORD), newPassword: password });
-const forgotInput = z.object({ email });
+/** Either the account's email or its username (people sign in with the username). */
+const forgotInput = z.union([
+  z.object({ email }).strict(),
+  z.object({ username: z.string().trim().toLowerCase().min(1).max(100) }).strict(),
+]);
 const resetInput = z.object({ token: z.string().min(1).max(200), newPassword: password });
 const googleInput = z.object({ idToken: z.string().min(1).max(4096) });
 
@@ -237,9 +241,18 @@ export class AuthService {
     await tx.execute(sql`select account.revoke_user_sessions(${userId}::uuid, 'password_change', ${sessionId}::uuid)`);
   }
 
-  /** Always 202 for a valid email (no account discovery); 429 after three in 15 minutes. */
+  /** By email or username. Always 202 (no account discovery); 429 after three per email in 15 minutes. */
   async forgotPassword(body: unknown): Promise<void> {
-    const input = parse(forgotInput, body);
+    const parsed = parse(forgotInput, body);
+    let address: string | null;
+    if ('email' in parsed) address = parsed.email;
+    else {
+      const found = await this.db.pool.query<{ email: string | null }>('select account.email_for_username($1) as email', [parsed.username]);
+      address = found.rows[0]?.email ?? null;
+    }
+    // No such username: the same 202 as an unknown email, so the form cannot be used to find accounts.
+    if (!address) return;
+    const input = { email: address };
     const token = randomToken('reset_');
     const { rows } = await this.db.pool.query<{ outcome: string }>(
       'select account.request_password_reset($1, $2, $3, $4, $5::interval, $6) as outcome',
