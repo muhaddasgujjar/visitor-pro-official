@@ -37,6 +37,7 @@ x-backend: &backend
     EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
     GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
     PUBLIC_API_URL: https://${API_HOST:?}/v1
+    PUBLIC_WEB_URL: https://${CONSOLE_HOST:?}
     CORS_ORIGINS: https://${CONSOLE_HOST:?}
     # Caddy is the one proxy in front: per-IP rate limits see the real client address.
     TRUST_PROXY: '1'

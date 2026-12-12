@@ -23,6 +23,19 @@ export const en = {
   'forgot.invalidEmail': 'Enter a valid email address.',
   'forgot.required': 'Enter your username or email.',
 
+  'signIn.forgotNeedsUsername': 'Enter your username (or your email) first, then choose Forgot password.',
+
+  'reset.title': 'Choose a new password',
+  'reset.subtitle': 'Pick a password of at least 8 characters. You will be signed out everywhere.',
+  'reset.new': 'New password',
+  'reset.confirm': 'Repeat new password',
+  'reset.submit': 'Save new password',
+  'reset.short': 'Use at least 8 characters.',
+  'reset.mismatch': 'The passwords do not match.',
+  'reset.missing': 'This link is not complete. Ask for a new reset email.',
+  'reset.done': 'Password changed. Sign in with your new password.',
+  'reset.newLink': 'Ask for a new link',
+
   'nav.label': 'Main',
   'nav.overview': 'Dashboard',
   'nav.visitors': 'Visitors',

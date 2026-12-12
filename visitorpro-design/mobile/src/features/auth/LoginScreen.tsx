@@ -35,7 +35,7 @@ export function LoginScreen() {
   const offline = useIsOffline();
   const reason = useSessionStore((s) => s.signOutReason);
   const [keep, setKeep] = useState(true);
-  const { control, handleSubmit, getValues } = useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { username: '', password: '' } });
+  const { control, handleSubmit, getValues, setError, setFocus } = useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { username: '', password: '' } });
   const login = useMutation({
     mutationFn: (v: LoginValues) => signIn(v.username, v.password, keep),
     onSuccess: () => {
@@ -101,7 +101,16 @@ export function LoginScreen() {
       />
       <View style={styles.between}>
         <Checkbox label={t('login.keepSignedIn')} checked={keep} onChange={setKeep} />
-        <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/forgot-password', params: { username: getValues('username').trim() } })} hitSlop={8} style={styles.link} testID="login-forgot">
+        <Pressable accessibilityRole="link" onPress={() => {
+            // The reset needs to know whose password: the username (or email) typed above.
+            const typed = getValues('username').trim();
+            if (!typed) {
+              setError('username', { message: t('login.forgotNeedsUsername') });
+              setFocus('username');
+              return;
+            }
+            router.push({ pathname: '/forgot-password', params: { username: typed } });
+          }} hitSlop={8} style={styles.link} testID="login-forgot">
           <Text variant="label" color="primaryDark">
             {t('login.forgot')}
           </Text>

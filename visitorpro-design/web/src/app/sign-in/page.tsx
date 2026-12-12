@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
 
@@ -57,9 +56,18 @@ function SignInForm() {
         {busy ? t('signIn.submitting') : t('signIn.submit')}
       </Button>
       <p className="mt-5 text-center text-sm">
-        <Link href={username.trim() ? `/forgot-password?username=${encodeURIComponent(username.trim())}` : '/forgot-password'} className="font-bold text-primary hover:underline">
+        {/* The reset needs to know whose password: the username (or email) typed above. */}
+        <button
+          type="button"
+          className="font-bold text-primary hover:underline"
+          onClick={() => {
+            const typed = username.trim();
+            if (!typed) return setError(t('signIn.forgotNeedsUsername'));
+            router.push(`/forgot-password?username=${encodeURIComponent(typed)}`);
+          }}
+        >
           {t('signIn.forgot')}
-        </Link>
+        </button>
       </p>
     </form>
   );

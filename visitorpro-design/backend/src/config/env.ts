@@ -42,6 +42,8 @@ const schema = z
      * WhatsApp and SMS pass messages carry a link to the pass card page with the QR code (pass-card.ts).
      */
     PUBLIC_API_URL: z.string().url().optional(),
+    /** The web console's address, e.g. https://console.example.com. The reset page links to its browser reset form. */
+    PUBLIC_WEB_URL: z.string().url().optional(),
     /** live transport: SMS and WhatsApp through Twilio. */
     TWILIO_ACCOUNT_SID: z.string().min(1).optional(),
     TWILIO_AUTH_TOKEN: z.string().min(1).optional(),

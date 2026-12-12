@@ -1154,6 +1154,7 @@ export const en = {
   'profile.audit': 'Audit log',
   'profile.settings': 'Workspace settings',
   'login.forgot': 'Forgot password?',
+  'login.forgotNeedsUsername': 'Enter your username (or your email) first, then tap Forgot password.',
   'forgot.title': 'Forgot password?',
   'forgot.body': 'Enter your username or work email and we will email you a link to reset it.',
   'forgot.email': 'Username or email',

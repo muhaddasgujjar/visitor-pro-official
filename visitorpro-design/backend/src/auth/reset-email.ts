@@ -30,7 +30,7 @@ export function resetEmail(link: string, minutes: number): { subject: string; te
     '',
     `Choose a new password: ${link}`,
     '',
-    `The link works once and expires in ${minutes} minutes. Open it on the phone where VisitorPro is installed.`,
+    `The link works once and expires in ${minutes} minutes. Open it on your phone or on a computer.`,
     '',
     'If you did not ask for this, ignore this email: your password stays the same.',
   ].join('\n');
@@ -45,7 +45,7 @@ export function resetEmail(link: string, minutes: number): { subject: string; te
         ${HEADER}
         <tr><td style="padding:28px">
           <div style="font-size:21px;font-weight:700;color:#0f172a">Reset your password</div>
-          <p style="margin:12px 0 0;color:#475569;font-size:15px;line-height:22px">We received a request to reset the password of your VisitorPro account. Tap the button on the phone where VisitorPro is installed.</p>
+          <p style="margin:12px 0 0;color:#475569;font-size:15px;line-height:22px">We received a request to reset the password of your VisitorPro account. Tap the button to choose a new one, on your phone or on a computer.</p>
           <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0"><tr><td style="background:#2456E8;border-radius:14px">
             <a href="${esc(link)}" style="display:inline-block;padding:14px 26px;color:#ffffff;font-size:16px;font-weight:700;text-decoration:none">Choose a new password</a>
           </td></tr></table>
@@ -59,9 +59,17 @@ export function resetEmail(link: string, minutes: number): { subject: string; te
   return { subject, text, html };
 }
 
-/** The https page the email button opens: it passes the token on to the app. */
-export function resetLandingHtml(token: string): string {
+/**
+ * The https page the email button opens. On a phone it tries the app (visitorpro://); when the web
+ * console's address is known it also offers the browser reset form, which is the way on a computer
+ * or on a phone without the app.
+ */
+export function resetLandingHtml(token: string, webUrl?: string): string {
   const app = appResetLink(token);
+  const web = webUrl ? `${webUrl.replace(/\/+$/, '')}/reset-password?token=${encodeURIComponent(token)}` : null;
+  const webButton = web
+    ? `<a href="${esc(web)}" style="display:block;margin-top:12px;text-align:center;background:#EEF3FF;color:#1238B5;border-radius:14px;padding:14px;font-weight:700;text-decoration:none">Reset in this browser</a>`
+    : '';
   return `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Reset your VisitorPro password</title></head>
@@ -70,10 +78,11 @@ export function resetLandingHtml(token: string): string {
     <div style="background:linear-gradient(135deg,#3B6BFF,#1238B5);padding:20px 24px;color:#fff;font-size:19px;font-weight:700">VisitorPro</div>
     <div style="padding:24px">
       <div style="font-size:20px;font-weight:700;color:#0f172a">Choose a new password</div>
-      <p style="color:#475569;font-size:15px;line-height:22px">Opening the VisitorPro app. If it does not open, tap the button on the phone where VisitorPro is installed.</p>
+      <p style="color:#475569;font-size:15px;line-height:22px">${web ? 'Open the VisitorPro app, or reset your password right here in the browser.' : 'Opening the VisitorPro app. If it does not open, tap the button on the phone where VisitorPro is installed.'}</p>
       <a href="${esc(app)}" style="display:block;text-align:center;background:#2456E8;color:#fff;border-radius:14px;padding:14px;font-weight:700;text-decoration:none">Open VisitorPro</a>
+      ${webButton}
     </div>
   </div>
-  <script>setTimeout(function(){location.href=${JSON.stringify(app)}},300)</script>
+  <script>if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){setTimeout(function(){location.href=${JSON.stringify(app)}},300)}</script>
 </body></html>`;
 }

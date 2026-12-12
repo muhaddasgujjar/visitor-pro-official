@@ -165,7 +165,7 @@ describe('offline queue', () => {
     expect(items()).toEqual([]);
   });
 
-  it('uploads each registration photo before its visit, item by item, and frees the files after', async () => {
+  it('uploads each registration photo (both side by side) before its visit, item by item, and frees the files after', async () => {
     const order: string[] = [];
     // Record every step while the real calls still reach the mock server.
     const real = { sign: api.files.signUpload, put: api.files.put, create: api.visits.create };
@@ -188,16 +188,11 @@ describe('offline queue', () => {
     setOnline(true);
     await flushQueue();
 
-    expect(order).toEqual([
-      'sign id_image',
-      'put id',
-      'sign visitor_photo',
-      'put visitor_photo',
-      'create Ayesha Siddiqui',
-      'sign id_image',
-      'put id',
-      'create Bilal Raza',
-    ]);
+    // Ayesha's two photos go up together (the second asks for its slot before the first is sent),
+    // and only then is her visit created; Bilal's item follows.
+    expect(order.slice(0, 4).sort()).toEqual(['put id', 'put visitor_photo', 'sign id_image', 'sign visitor_photo']);
+    expect(order.indexOf('sign visitor_photo')).toBeLessThan(order.indexOf('put id'));
+    expect(order.slice(4)).toEqual(['create Ayesha Siddiqui', 'sign id_image', 'put id', 'create Bilal Raza']);
     const ayesha = db.current.visits.find((v) => v.visitor.name === 'Ayesha Siddiqui')!;
     expect(ayesha.idImageKey).toMatch(/^id\//);
     expect(ayesha.photoKey).toMatch(/^visitor_photo\//);

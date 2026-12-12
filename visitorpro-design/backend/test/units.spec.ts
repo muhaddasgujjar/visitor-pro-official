@@ -3,6 +3,7 @@ import { clampLimit } from '../src/common/http';
 import { scrub } from '../src/common/logger';
 import { loadEnv } from '../src/config/env';
 import { ConsoleTransport, LiveTransport, MixedTransport, transportFor } from '../src/delivery/transport';
+import { resetLandingHtml } from '../src/auth/reset-email';
 
 describe('scrub (logs never hold personal data)', () => {
   it.each([
@@ -170,5 +171,19 @@ describe('live transport (providers over HTTPS)', () => {
       { token: 'ExponentPushToken[b]', ok: false, unregistered: true },
     ]);
     await expect(new LiveTransport(env, answer(500)).push([{ token: 'x', title: 't', body: 'b', data }])).rejects.toThrow(/500/);
+  });
+});
+
+describe('reset landing page', () => {
+  const token = `reset_${'a'.repeat(20)}`;
+  it('offers the browser reset form when the console address is known, and tries the app only on a phone', () => {
+    const html = resetLandingHtml(token, 'https://console.example.com/');
+    expect(html).toContain(`https://console.example.com/reset-password?token=${token}`);
+    expect(html).toContain('Reset in this browser');
+    expect(html).toContain(`visitorpro://reset-password?token=${token}`);
+    expect(html).toMatch(/Android\|iPhone/);
+  });
+  it('without a console address it only opens the app', () => {
+    expect(resetLandingHtml(token)).not.toContain('Reset in this browser');
   });
 });

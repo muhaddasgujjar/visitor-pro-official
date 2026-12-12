@@ -20,7 +20,8 @@ describe('forgot password (Milestone 8, FR-02)', () => {
 
   it('opens from the log-in screen and sends a reset link to the account email', async () => {
     await startApp('/login');
-    await fireEvent.press(await screen.findByTestId('login-forgot'));
+    await fireEvent.changeText(await screen.findByTestId('login-username'), 'HamzaAli@Example.com ');
+    await fireEvent.press(screen.getByTestId('login-forgot'));
     expect(await screen.findByText('Enter your username or work email and we will email you a link to reset it.')).toBeOnTheScreen();
     await askForLink('HamzaAli@Example.com ');
     expect(await screen.findByText('Check your inbox')).toBeOnTheScreen();
@@ -41,9 +42,15 @@ describe('forgot password (Milestone 8, FR-02)', () => {
     expect(resetEmails(HAMZA_EMAIL)).toHaveLength(1);
   });
 
-  it('asks for a username or email when the field is empty, and sends nothing', async () => {
+  it('asks for the username on the log-in screen before opening Forgot password', async () => {
     await startApp('/login');
     await fireEvent.press(await screen.findByTestId('login-forgot'));
+    expect(await screen.findByText('Enter your username (or your email) first, then tap Forgot password.')).toBeOnTheScreen();
+    expect(screen.queryByTestId('forgot-screen')).toBeNull();
+  });
+
+  it('asks for a username or email when the field is empty, and sends nothing', async () => {
+    await startApp('/forgot-password');
     await fireEvent.press(await screen.findByTestId('forgot-submit'));
     expect(await screen.findByText('Enter your username or email.')).toBeOnTheScreen();
     expect(screen.queryByText('Check your inbox')).toBeNull();
@@ -61,9 +68,9 @@ describe('forgot password (Milestone 8, FR-02)', () => {
     expect(screen.queryByTestId('forgot-mock-open')).toBeNull();
   });
 
-  it('checks the email before sending', async () => {
+  it('checks an email (anything with an @) before sending', async () => {
     await startApp('/forgot-password');
-    await askForLink('not-an-email');
+    await askForLink('not-an-email@');
     expect(await screen.findByText('Enter a valid email.')).toBeOnTheScreen();
     expect(screen.queryByText('Check your inbox')).toBeNull();
   });

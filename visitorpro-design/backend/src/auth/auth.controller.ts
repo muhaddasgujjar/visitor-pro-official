@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Post, Query, Res } from '@nest
 import type { Request, Response } from 'express';
 
 import { Public, RateLimit } from '../common/decorators';
+import { ENV, type Env } from '../config/env';
 import { AuthService } from './auth.service';
 import { resetLandingHtml } from './reset-email';
 
@@ -76,6 +77,8 @@ export class AuthController {
 /** The https page the reset email's button opens (GET /v1/reset-password): it hands the token to the app. */
 @Controller()
 export class ResetLandingController {
+  constructor(@Inject(ENV) private readonly env: Env) {}
+
   @Public()
   @RateLimit({ name: 'reset-page', limit: 30, windowSeconds: 900 })
   @Get('reset-password')
@@ -86,6 +89,6 @@ export class ResetLandingController {
       res.status(404).type('text').send('Not found');
       return;
     }
-    res.status(200).type('html').send(resetLandingHtml(token));
+    res.status(200).type('html').send(resetLandingHtml(token, this.env.PUBLIC_WEB_URL));
   }
 }

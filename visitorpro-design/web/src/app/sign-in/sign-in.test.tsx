@@ -57,3 +57,18 @@ it('says why the last session ended', async () => {
   renderWith(session, <SignInPage />);
   expect(await screen.findByText(/access to that organization was turned off/)).toBeInTheDocument();
 });
+
+it('asks for the username before Forgot password, then takes it along', async () => {
+  nav.push.mockReset();
+  const session = await signedOutSession();
+  renderWith(session, <SignInPage />);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole('button', { name: 'Forgot password?' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Enter your username (or your email) first');
+  expect(nav.push).not.toHaveBeenCalled();
+
+  await user.type(screen.getByLabelText('Username'), ' sara.qureshi ');
+  await user.click(screen.getByRole('button', { name: 'Forgot password?' }));
+  expect(nav.push).toHaveBeenCalledWith('/forgot-password?username=sara.qureshi');
+});
