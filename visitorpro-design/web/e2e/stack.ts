@@ -13,7 +13,7 @@ export const ORG = 'Crescent Tech Park';
 export async function signIn(page: Page, username: string) {
   await page.goto('/sign-in');
   await page.getByLabel('Username').fill(username);
-  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   // Signed in once the console has left the sign-in page (the session cookie is set by then).
   await page.waitForURL((u) => !u.pathname.startsWith('/sign-in'));

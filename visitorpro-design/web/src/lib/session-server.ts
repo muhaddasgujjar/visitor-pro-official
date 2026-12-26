@@ -18,6 +18,9 @@ import { serverApiUrl } from './config';
 
 export const SESSION_COOKIE = 'vp_session';
 export const SESSION_HEADER = 'x-visitorpro';
+/** What a Google sign-in under way must match: its purpose, state and nonce. */
+export const GOOGLE_COOKIE = 'vp_google';
+export const GOOGLE_COOKIE_SECONDS = 600;
 const COOKIE_PATH = '/api/session';
 const REFRESH_TOKEN_DAYS = 30; // as the API's REFRESH_TOKEN_DAYS
 

@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: t('overview.title') };
 
 export default function OverviewPage() {
   return (
-    <Shell title={t('overview.title')} quickActions>
+    <Shell title={t('overview.title')} greet quickActions>
       <Overview />
     </Shell>
   );

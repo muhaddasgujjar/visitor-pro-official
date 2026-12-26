@@ -38,7 +38,7 @@ export function VisitorLog({ counts, live }: { counts: VisitCounts | undefined; 
           <h2 className="text-[17px] font-extrabold">{t('log.title')}</h2>
           <p className="text-[13px] font-semibold text-muted">{live ? t('log.subtitle') : t('log.polling')}</p>
         </div>
-        <div role="tablist" aria-label={t('log.title')} className="flex gap-1 rounded-control bg-surface-tint p-1">
+        <div role="tablist" aria-label={t('log.title')} className="flex gap-1 rounded-full bg-surface-tint p-1">
           {TABS.map((k, i) => (
             <button
               key={k}
@@ -52,7 +52,7 @@ export function VisitorLog({ counts, live }: { counts: VisitCounts | undefined; 
               tabIndex={tab === k ? 0 : -1}
               onClick={() => setTab(k)}
               onKeyDown={(e) => onKey(e, i)}
-              className={cx('min-h-10 rounded-[9px] px-3.5 text-sm font-bold', tab === k ? 'bg-surface text-ink shadow-raised' : 'text-muted hover:text-ink')}
+              className={cx('min-h-10 rounded-full px-4 text-sm font-bold', tab === k ? 'bg-surface text-ink shadow-raised' : 'text-muted hover:text-ink')}
             >
               {t(`log.tab.${k}`)}
               {counts && <span className="ml-1.5 text-muted">{counts[k]}</span>}
@@ -68,9 +68,9 @@ export function VisitorLog({ counts, live }: { counts: VisitCounts | undefined; 
         ) : items.length === 0 ? (
           <Empty>{t(`log.empty.${tab}`)}</Empty>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto px-3 pb-3 sm:px-5 sm:pb-5">
             <table className="w-full min-w-[720px] border-collapse text-left text-sm">
-              <thead className="border-y border-surface-tint bg-row text-[13px] font-semibold text-muted">
+              <thead className="text-[13px] font-semibold text-muted [&_th]:bg-row [&_th:first-child]:rounded-l-2xl [&_th:last-child]:rounded-r-2xl">
                 <tr>
                   <th scope="col" className="px-5 py-3">{t('log.col.visitor')}</th>
                   <th scope="col" className="px-3 py-3">{t('log.col.host')}</th>

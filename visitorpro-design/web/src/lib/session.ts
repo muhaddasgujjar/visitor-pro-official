@@ -14,6 +14,7 @@ import type { MyOrganization, User } from '@/api/schema';
 
 import { canUseConsole } from './access';
 import { PUBLIC_API_URL } from './config';
+import type { GoogleIntent } from './google';
 
 export type SessionStatus = 'loading' | 'signedOut' | 'signedIn';
 
@@ -37,6 +38,8 @@ export type SessionDeps = {
   /** Runs fn while holding a lock shared by every tab of this site. */
   withLock: <T>(fn: () => Promise<T>) => Promise<T>;
   newId: () => string;
+  /** Leaves for another site (Google). */
+  leave: (url: string) => void;
 };
 
 const ORG_KEY = 'vp.orgId';
@@ -161,6 +164,36 @@ export function createSession(deps: SessionDeps) {
     await loadAccount(user);
   }
 
+  /** Goes to Google to sign in, or to connect Google to the signed-in account. */
+  async function startGoogle(intent: GoogleIntent) {
+    let res: Response;
+    try {
+      res = await session('/google/start', { method: 'POST', body: JSON.stringify({ intent }) });
+    } catch {
+      throw new ApiError('network', 'Network request failed', 0);
+    }
+    if (!res.ok) throw await toError(res);
+    deps.leave(((await res.json()) as { url: string }).url);
+  }
+
+  /** Back from Google. Throws ApiError (invalid_google_token, account_exists, identity_taken, …). */
+  async function finishGoogle(idToken: string, state: string): Promise<'signedIn' | 'connected'> {
+    const token = store.getState().accessToken;
+    let res: Response;
+    try {
+      res = await session('/google', { method: 'POST', body: JSON.stringify({ idToken, state }), headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    } catch {
+      throw new ApiError('network', 'Network request failed', 0);
+    }
+    if (!res.ok) throw await toError(res);
+    const body = (await res.json()) as { connected: true } | { user: User; accessToken: string; expiresIn: number };
+    if ('connected' in body) return 'connected';
+    store.setState({ accessToken: body.accessToken });
+    schedule(body.expiresIn);
+    await loadAccount(body.user);
+    return 'signedIn';
+  }
+
   async function signOut() {
     const token = store.getState().accessToken;
     try {
@@ -177,7 +210,7 @@ export function createSession(deps: SessionDeps) {
     store.setState({ orgId });
   }
 
-  return { store, api, bootstrap, signIn, signOut, refresh, selectOrg, reloadAccount: () => loadAccount() };
+  return { store, api, bootstrap, signIn, startGoogle, finishGoogle, signOut, refresh, selectOrg, reloadAccount: () => loadAccount() };
 }
 
 export type Session = ReturnType<typeof createSession>;
@@ -192,5 +225,6 @@ export function browserDeps(): SessionDeps {
     withLock: (fn) =>
       typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request('vp-session-refresh', fn) : fn(),
     newId: () => crypto.randomUUID(),
+    leave: (url) => window.location.assign(url),
   };
 }

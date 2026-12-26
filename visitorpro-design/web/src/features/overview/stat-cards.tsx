@@ -20,27 +20,29 @@ export function StatCards({ summary, expected, live }: { summary: VisitSummary; 
   const pastDue = (expected ?? []).filter((v) => v.status === 'expected' && v.expectedAt && new Date(v.expectedAt) < now).length;
   const attention = summary.overstay + summary.pendingRequests + summary.openAlerts;
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2.5 rounded-panel bg-surface p-2.5 shadow-panel sm:p-3">
       <Stat
+        inset
         label={t('overview.onSite')}
         value={summary.onSite}
         tone="feature"
         icon={<NavGlyph icon="people" />}
-        share={summary.capacity ? summary.onSite / summary.capacity : undefined}
         note={
           <span className="inline-flex items-center gap-1.5">
-            {live && <span className="h-2 w-2 animate-pulse rounded-full bg-success-bright" aria-hidden />}
+            {live && <span className="h-2 w-2 animate-pulse rounded-full bg-white" aria-hidden />}
             {summary.capacity ? t('overview.capacity', { n: summary.capacity }) : live ? t('overview.live') : t('log.polling')}
           </span>
         }
       />
       <Stat
+        inset
         label={t('overview.leftToday')}
         value={summary.leftToday}
         icon={<NavGlyph icon="log" />}
         note={summary.avgVisitMinutes === null ? t('overview.noCheckouts') : t('overview.avgVisit', { n: Math.round(summary.avgVisitMinutes) })}
       />
       <Stat
+        inset
         label={t('overview.expected')}
         value={summary.expected}
         icon={<NavGlyph icon="calendar" />}
@@ -53,6 +55,7 @@ export function StatCards({ summary, expected, live }: { summary: VisitSummary; 
         }
       />
       <Stat
+        inset
         label={t('overview.attention')}
         value={attention}
         tone={attention > 0 ? 'alert' : 'plain'}

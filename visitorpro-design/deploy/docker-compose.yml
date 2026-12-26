@@ -136,6 +136,8 @@ services:
       args:
         NEXT_PUBLIC_API_URL: https://${API_HOST:?}/v1
         NEXT_PUBLIC_FILES_ORIGIN: https://${FILES_HOST:?}
+        # Empty: no Google button. The same id must be in GOOGLE_CLIENT_IDS, which the API accepts.
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_WEB_CLIENT_ID:-}
     image: visitorpro-web
     restart: unless-stopped
     environment:

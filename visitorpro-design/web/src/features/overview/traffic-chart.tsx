@@ -6,7 +6,7 @@ import { t } from '~/i18n';
 
 /**
  * Check-ins per two-hour bar (one series, so no legend: the title names it). Bars are the primary hue
- * (validated: 4.9:1 on white), at most 24px wide with a 4px rounded top and a square base on one
+ * (validated: 4.9:1 on white), at most 36px wide with a rounded, hatched body on one
  * baseline. Each bar is focusable and shows its value in a tooltip on hover or focus; the peak bar
  * carries its value on the cap, and the same numbers are in a table for screen readers.
  */
@@ -20,11 +20,14 @@ export function TrafficChart({
   empty = t('traffic.empty'),
   caption = t('traffic.table'),
   column = t('traffic.col.time'),
+  height = PLOT_HEIGHT,
 }: {
   bars: TrafficBar[];
   empty?: string;
   caption?: string;
   column?: string;
+  /** Of the tallest bar, in px. */
+  height?: number;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const max = Math.max(0, ...bars.map((b) => b.count));
@@ -45,9 +48,9 @@ export function TrafficChart({
 
   return (
     <figure className="m-0">
-      <div className="relative flex items-end gap-0.5 border-b border-border-strong px-1" style={{ height: PLOT_HEIGHT + 24 }}>
+      <div className="relative flex items-end gap-0.5 border-b border-border-strong px-1" style={{ height: height + 24 }}>
         {bars.map((b, i) => {
-          const h = Math.max(b.count === 0 ? 0 : 4, Math.round((b.count / max) * PLOT_HEIGHT));
+          const h = Math.max(b.count === 0 ? 0 : 4, Math.round((b.count / max) * height));
           const show = active === i;
           return (
             <div key={b.label} className="relative flex h-full flex-1 flex-col items-center justify-end">
@@ -67,7 +70,7 @@ export function TrafficChart({
                 style={{ height: Math.max(h, 12) }}
               >
                 <span
-                  className="mt-auto block w-full max-w-6 rounded-t-[6px] bg-primary transition-colors group-hover:bg-primary-dark"
+                  className="mt-auto block w-full max-w-9 rounded-[10px] bg-primary hatched transition-colors group-hover:bg-primary-dark"
                   style={{ height: h }}
                 />
               </button>

@@ -11,6 +11,8 @@ import { MOCK_PASSWORD, resetDb } from '@/mocks/db';
 import { createMockFetch } from '@/mocks/mockFetch';
 import { MOCK_API_BASE } from '@/mocks/runtime';
 
+import * as googleRoute from '~/app/api/session/google/route';
+import * as googleStartRoute from '~/app/api/session/google/start/route';
 import * as refreshRoute from '~/app/api/session/refresh/route';
 import * as sessionRoute from '~/app/api/session/route';
 import { createSession, type SessionDeps } from '~/lib/session';
@@ -28,6 +30,8 @@ export const sessionFetch: FetchLike = async (input, init = {}) => {
   });
   const path = new URL(req.url).pathname;
   if (path === '/api/session/refresh' && req.method === 'POST') return refreshRoute.POST(req);
+  if (path === '/api/session/google/start' && req.method === 'POST') return googleStartRoute.POST(req);
+  if (path === '/api/session/google' && req.method === 'POST') return googleRoute.POST(req);
   if (path === '/api/session' && req.method === 'POST') return sessionRoute.POST(req);
   if (path === '/api/session' && req.method === 'DELETE') return sessionRoute.DELETE(req);
   return new Response(null, { status: 405 });
@@ -52,6 +56,7 @@ export function testDeps(over: Partial<SessionDeps> = {}): SessionDeps {
       return run;
     },
     newId: () => crypto.randomUUID(),
+    leave: () => undefined,
     ...over,
   };
 }

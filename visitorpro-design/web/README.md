@@ -101,6 +101,18 @@ visitors it needs through the API, with WhatsApp invites only: with `MAIL_TRANSP
 - **Behind a proxy:** the session routes pass on `X-Forwarded-For` so the API's per-IP limits see the
   visitor. Set the API's `TRUST_PROXY` to count the hops in front of it, this app included.
 
+## Sign in with Google
+
+Off until `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is set at build time. In Google Cloud (Google Auth Platform, Clients)
+make an OAuth client of type "Web application" with the redirect addresses
+`http://localhost:3001/sign-in/google` and `https://<console host>/sign-in/google`, and put its id here and in
+the API's `GOOGLE_CLIENT_IDS`. There is no client secret: the console uses the redirect flow with an ID token.
+
+`POST /api/session/google/start` keeps a state and a nonce in an httpOnly cookie and answers with Google's
+address; Google returns to `/sign-in/google`, and `POST /api/session/google` compares both before the API
+verifies the token. An existing account is never taken over by its email address: its owner signs in with the
+password once and picks Connect Google in the account menu.
+
 ## Security headers
 
 Every page is rendered on request with a fresh nonce in its `Content-Security-Policy`

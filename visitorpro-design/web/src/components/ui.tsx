@@ -13,7 +13,7 @@ export function cx(...parts: (string | false | null | undefined)[]): string {
 }
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cx('rounded-panel border border-border bg-surface shadow-panel', className)}>{children}</section>;
+  return <section className={cx('rounded-panel bg-surface shadow-panel', className)}>{children}</section>;
 }
 
 type ButtonVariant = 'primary' | 'soft' | 'ghost';

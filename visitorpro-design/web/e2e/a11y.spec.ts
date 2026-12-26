@@ -24,7 +24,7 @@ test('the sign-in page has no serious accessibility problems', async ({ page }) 
 
 test('every console page has no serious accessibility problems', async ({ page }) => {
   await signIn(page, ADMIN);
-  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Good (morning|afternoon|evening), /, level: 1 })).toBeVisible();
   const found: Record<string, string[]> = {};
   for (const path of PAGES) {
     await page.goto(path);
