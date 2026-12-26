@@ -1,0 +1,51 @@
+name: Marketing CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'visitorpro-design/marketing/**'
+      - '.github/workflows/marketing-ci.yml'
+  pull_request:
+    paths:
+      - 'visitorpro-design/marketing/**'
+      - '.github/workflows/marketing-ci.yml'
+
+concurrency:
+  group: marketing-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, type-check, build and browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: visitorpro-design/marketing
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: visitorpro-design/marketing/package-lock.json
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      # Chrome is already on the runner.
+      - name: Browser tests
+        run: npm run e2e
