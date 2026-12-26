@@ -8,14 +8,18 @@ const googlePlayUrl = process.env.GOOGLE_PLAY_URL || null;
 const apkUrl = googlePlayUrl ? null : process.env.ANDROID_APK_URL || null;
 
 export const site = {
-  name: 'Visitor Pro',
-  title: 'Visitor Pro: visitor management for gates and front desks',
-  description: 'Guards scan a QR pass in the app. Admins see who is on site, and every vehicle and item, from the web console.',
+  name: 'VisitorPro',
+  title: 'VisitorPro | Visitor Management & Digital Gate Pass Software',
+  description:
+    'VisitorPro by Halyx Technologies helps organizations register visitors, issue QR gate passes, track check-ins and check-outs, and manage visitor records from a mobile app and web console.',
   url: siteUrl,
   consoleUrl: process.env.CONSOLE_URL || 'https://visitorpro-console.halyxtechnologies.com',
   appStoreUrl: process.env.APP_STORE_URL || null,
   googlePlayUrl,
   apkUrl,
+  /** Tokens from Google Search Console and Bing Webmaster Tools (the HTML tag method); not secret. */
+  googleVerification: process.env.GOOGLE_SITE_VERIFICATION || null,
+  bingVerification: process.env.BING_SITE_VERIFICATION || null,
   /** What the QR code opens on a phone. */
   downloadUrl: process.env.APP_DOWNLOAD_URL || (apkUrl && new URL(apkUrl, siteUrl).href),
 };

@@ -1,0 +1,58 @@
+/* The pages about one topic: a reading page in the site's colors, light and dark. */
+.vp-guide{max-width:1120px;margin:0 auto;padding:clamp(120px,15vw,168px) clamp(20px,4vw,40px) clamp(72px,9vw,120px);box-sizing:border-box}
+.vp-guide a:not(.vp-btn){text-underline-offset:3px}
+.vp-g-trail ol{display:flex;flex-wrap:wrap;gap:4px 10px;margin:0 0 22px;padding:0;list-style:none;font-size:14.5px;font-weight:600;color:var(--muted)}
+.vp-g-trail li+li::before{content:'/';margin-right:10px;color:var(--muted)}
+.vp-g-trail a:hover{text-decoration:underline}
+.vp-root .vp-guide h1{max-width:900px;margin:0;font-size:clamp(38px,6.2vw,72px);line-height:1.03;letter-spacing:-.045em;text-wrap:balance}
+.vp-g-answer{max-width:760px;margin:26px 0 0;font-size:clamp(18px,1.9vw,21px);line-height:1.6;color:var(--body)}
+.vp-g-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.vp-guide .vp-g-second{border:1.5px solid var(--line2);color:var(--ink)}
+.vp-g-body{margin-top:clamp(56px,8vw,96px)}
+.vp-g-part{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:0 clamp(32px,6vw,88px);padding:clamp(36px,5vw,56px) 0;border-top:1px solid var(--line)}
+.vp-g-part>h2{grid-row:1/span 9}
+.vp-g-part>:not(h2){grid-column:2}
+.vp-root .vp-guide h2{margin:0;font-size:clamp(26px,2.9vw,34px) !important;line-height:1.15 !important;letter-spacing:-.035em !important;text-wrap:balance}
+.vp-g-part>p{margin:0 0 16px;font-size:17px;line-height:1.65;color:var(--body)}
+.vp-g-part>:last-child{margin-bottom:0}
+.vp-g-part>ul,.vp-g-part>ol{margin:0 0 16px;padding:0;list-style:none;display:grid;gap:12px;font-size:17px;line-height:1.55;color:var(--body)}
+.vp-g-part>ul>li{position:relative;padding-left:26px}
+.vp-g-part>ul>li::before{content:'';position:absolute;left:4px;top:.6em;width:8px;height:8px;border-radius:50%;background:var(--acc)}
+.vp-g-part>ol{counter-reset:step;gap:0}
+.vp-g-part>ol>li{position:relative;counter-increment:step;padding:16px 0 16px 56px;border-top:1px solid var(--line)}
+.vp-g-part>ol>li:first-child{border-top:0;padding-top:4px}
+.vp-g-part>ol>li:first-child::before{top:2px}
+.vp-g-part>ol>li::before{content:counter(step);position:absolute;left:0;top:14px;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--tint);color:var(--acc-d);font-size:15px;font-weight:700}
+.vp-g-part>ol strong{display:block;color:var(--ink);font-weight:700}
+.vp-g-table{margin:0 0 16px;border:1px solid var(--line);border-radius:18px;overflow-x:auto}
+.vp-g-table table{width:100%;border-collapse:collapse;text-align:left;font-size:15.5px;line-height:1.5}
+.vp-g-table :is(th,td){padding:14px 18px;vertical-align:top}
+.vp-g-table thead th{background:var(--bg2);color:var(--muted);font-size:14px;font-weight:600}
+.vp-g-table tbody tr{border-top:1px solid var(--line)}
+.vp-g-table tbody th{font-weight:700;color:var(--ink)}
+.vp-g-table td{color:var(--body)}
+.vp-g-links{padding:clamp(36px,5vw,56px) 0 0;border-top:1px solid var(--line)}
+.vp-g-links ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px;margin:24px 0 clamp(36px,5vw,56px);padding:0;list-style:none}
+.vp-g-links a{display:block;height:100%;padding:22px;box-sizing:border-box;border:1px solid var(--line);border-radius:20px;background:var(--surface);transition:border-color .2s,transform .2s}
+.vp-g-links a:hover{border-color:var(--acc);transform:translateY(-2px)}
+.vp-g-links strong{display:block;font-size:18px;font-weight:700;color:var(--ink)}
+.vp-g-links span{display:block;margin-top:8px;font-size:15px;line-height:1.5;color:var(--muted)}
+.vp-g-end{padding:clamp(32px,5vw,60px);border-radius:28px;background:#2456E8;color:#fff}
+.vp-g-end p{max-width:620px;margin:14px 0 0;font-size:17px;line-height:1.6;color:#fff;-webkit-text-fill-color:currentColor}
+.vp-guide .vp-g-white{background:#fff;color:#1B3FB8}
+.vp-guide .vp-g-line{border:1.5px solid rgba(255,255,255,.7);color:#fff}
+@media (max-width:860px){
+  .vp-g-part{grid-template-columns:minmax(0,1fr)}
+  .vp-g-part>h2{grid-row:auto;margin-bottom:18px !important}
+  .vp-g-part>:not(h2){grid-column:1}
+}
+/* On phones each row of a table becomes a small card, so nothing has to be scrolled sideways. */
+@media (max-width:640px){
+  .vp-g-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .vp-g-table :is(table,tbody,tr,th,td){display:block}
+  .vp-g-table tbody tr{padding:16px 18px}
+  .vp-g-table tbody tr:first-child{border-top:0}
+  .vp-g-table :is(th,td){padding:0}
+  .vp-g-table td{margin-top:8px}
+  .vp-g-table td::before{content:attr(data-label);display:block;font-size:13px;font-weight:600;color:var(--muted)}
+}

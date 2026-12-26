@@ -642,3 +642,26 @@ body:has(.vp-theme-dark){background:#060B1A}
 .vp-tdot{position:relative}
 .vp-tdot::before{content:'';position:absolute;inset:-20px -3.5px}
 @media (max-width:700px){.vp-tourstage .vp-pager{width:64px !important;height:64px !important;margin-top:-12px;margin-bottom:-12px}.vp-tourstage .vp-pager svg{width:26px;height:26px}.vp-tourstage .vp-tourstep,.vp-tourstage .vp-tourstep button{font-size:19px !important}.vp-tourstage .vp-tourstep button{padding:10px 4px !important}.vp-tourstage .vp-tourstep{margin-top:4px}}
+
+/* Letters and words that only move: drawn from an attribute, so the page's text holds each sentence once. */
+:is(.vp-ch,.vp-lt,.vp-cyc>span)[data-t]::before{content:attr(data-t)}
+
+/* Questions and answers, and the links to the longer pages. */
+.vp-answers{max-width:1240px;margin:0 auto;padding:112px 32px 24px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:48px clamp(40px,6vw,96px);align-items:start}
+.vp-faq{border-top:1px solid var(--line)}
+.vp-faq details{border-bottom:1px solid var(--line)}
+.vp-faq summary{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:44px;padding:18px 0;cursor:pointer;list-style:none;color:var(--ink)}
+.vp-faq summary::-webkit-details-marker{display:none}
+.vp-faq summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:8px}
+.vp-root .vp-faq h3{margin:0;font-size:19px;line-height:1.35;letter-spacing:-.015em;animation:none !important;opacity:1;-webkit-mask-image:none;mask-image:none}
+.vp-faq summary svg{flex:none;color:var(--acc);transition:rotate .2s ease}
+.vp-faq summary svg path{transition:opacity .2s ease}
+.vp-faq details[open] summary svg{rotate:180deg}
+.vp-faq details>p{margin:0;padding:0 40px 22px 0;font-size:17px;line-height:1.65;color:var(--body)}
+.vp-more{display:flex;flex-wrap:wrap;gap:10px;margin-top:32px}
+.vp-more a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;box-sizing:border-box;border:1px solid var(--line2);border-radius:999px;font-size:15px;font-weight:600;color:var(--ink);transition:border-color .2s,color .2s}
+.vp-more a:hover{border-color:var(--acc);color:var(--acc)}
+.vp-more-row{align-items:center}
+.vp-more-row>span{margin-right:6px;font-size:15px;font-weight:600;color:var(--muted)}
+@media (max-width:900px){.vp-answers{grid-template-columns:minmax(0,1fr);padding:88px 22px 16px}}
+@media (prefers-reduced-motion:reduce){.vp-faq summary svg{transition:none}}

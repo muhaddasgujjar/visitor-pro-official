@@ -155,6 +155,10 @@ services:
         GOOGLE_PLAY_URL: ${GOOGLE_PLAY_URL:-}
         # The Android test app, until Google Play: /download/visitorpro.apk once the file is in ./downloads.
         ANDROID_APK_URL: ${ANDROID_APK_URL:-}
+        # Search engines (marketing/README.md, "Search engines"). All optional.
+        GOOGLE_SITE_VERIFICATION: ${GOOGLE_SITE_VERIFICATION:-}
+        BING_SITE_VERIFICATION: ${BING_SITE_VERIFICATION:-}
+        INDEXNOW_KEY: ${INDEXNOW_KEY:-}
     image: visitorpro-marketing
     restart: unless-stopped
 

@@ -1,8 +1,11 @@
+import Link from 'next/link';
+
+import { topics } from '~/content/guides';
 import { css } from '~/lib/css';
 import { site } from '~/lib/site';
 
 /** The page lifts off like a lid and the footer waits underneath. */
-export function Footer() {
+export function Footer({ base = '' }: { base?: '' | '/' }) {
   return (
     <footer className="vp-foot">
       <div className="vp-foot-in">
@@ -10,20 +13,27 @@ export function Footer() {
           <div>
             <div className="vp-foot-t">Visitor management for gates, front desks and loading bays.</div>
             <div className="vp-foot-btns">
-              <a href="#start">Get started</a>
+              <a href={`${base}#start`}>Get started</a>
               <a href={site.consoleUrl}>Console sign in</a>
             </div>
           </div>
           <nav className="vp-foot-cols" aria-label="Footer">
             <div>
-              <a href="#how">How it works</a>
-              <a href="#app">Mobile app</a>
-              <a href="#console">Web console</a>
+              <a href={`${base}#how`}>How it works</a>
+              <a href={`${base}#app`}>Mobile app</a>
+              <a href={`${base}#console`}>Web console</a>
             </div>
             <div>
-              <a href="#orgs">Organizations</a>
-              <a href="#roles">Who uses it</a>
-              <a href="#security">Security</a>
+              <a href={`${base}#orgs`}>Organizations</a>
+              <a href={`${base}#roles`}>Who uses it</a>
+              <a href={`${base}#security`}>Security</a>
+            </div>
+            <div>
+              {topics.map((g) => (
+                <Link key={g.path} href={g.path} prefetch={false}>
+                  {g.name}
+                </Link>
+              ))}
             </div>
           </nav>
         </div>

@@ -86,7 +86,7 @@ export const securityPoints = [
   {
     n: '03',
     title: 'Photos behind short-lived links',
-    text: 'Images sit in a private encrypted store and are served through links that expire after 60 seconds.'
+    text: 'Images sit in private storage and are served through links that expire after 60 seconds.'
   },
   {
     n: '04',

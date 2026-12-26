@@ -16,6 +16,7 @@ export function HeroWords() {
         return (
           <span
             key={word}
+            data-t={word}
             style={{
               gridArea: '1/1',
               whiteSpace: 'nowrap',
@@ -23,9 +24,7 @@ export function HeroWords() {
               transform: `translateY(${on ? '0' : leaving ? '-80%' : '80%'})`,
               transition: 'transform .6s cubic-bezier(.3,.7,.2,1),opacity .45s ease',
             }}
-          >
-            {word}
-          </span>
+          />
         );
       })}
     </span>

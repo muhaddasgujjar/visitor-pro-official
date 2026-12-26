@@ -11,9 +11,7 @@ function Typed({ text, start }: { text: string; start: number }) {
       <span key={w}>
         <span className="vp-wm2">
           {[...word].map((letter, i) => (
-            <span key={i} className="vp-ch" style={css({ '--c': offset + i })}>
-              {letter}
-            </span>
+            <span key={i} className="vp-ch" data-t={letter} style={css({ '--c': offset + i })} />
           ))}
         </span>{' '}
       </span>

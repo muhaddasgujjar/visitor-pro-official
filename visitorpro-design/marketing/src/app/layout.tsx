@@ -15,9 +15,11 @@ export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: site.title,
   description: site.description,
-  alternates: { canonical: '/' },
-  openGraph: { type: 'website', url: '/', siteName: site.name, title: site.title, description: site.description },
-  twitter: { card: 'summary' },
+  applicationName: site.name,
+  verification: {
+    ...(site.googleVerification ? { google: site.googleVerification } : {}),
+    ...(site.bingVerification ? { other: { 'msvalidate.01': site.bingVerification } } : {}),
+  },
 };
 
 export const viewport: Viewport = { themeColor: '#0F1B3D' };

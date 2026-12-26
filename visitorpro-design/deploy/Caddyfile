@@ -16,7 +16,7 @@
 	import common
 	# The console used to live here: its bookmarks and the reset links already in people's email go on working.
 	@console path /sign-in /forgot-password /reset-password /visitors /register /pre-registrations /front-desk /equipment /watchlist /reports /audit /team /playbook /settings
-	redir @console https://{$CONSOLE_HOST}{uri} 302
+	redir @console https://{$CONSOLE_HOST}{uri} 301
 	handle_path /download/* {
 		root * /srv/downloads
 		header *.apk Content-Type application/vnd.android.package-archive

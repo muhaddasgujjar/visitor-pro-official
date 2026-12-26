@@ -24,7 +24,7 @@ test('loads without errors, and every link on the page leads somewhere', async (
   const broken = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLAnchorElement>('a')].filter((a) => {
       const href = a.getAttribute('href') ?? '';
-      return href.startsWith('#') ? !document.getElementById(href.slice(1)) : !/^https:\/\/|^http:\/\/localhost:|^\/download\//.test(href);
+      return href.startsWith('#') ? !document.getElementById(href.slice(1)) : !/^https:\/\/|^http:\/\/localhost:|^\/download\/|^\/[a-z][a-z/-]*$/.test(href);
     }).map((a) => a.outerHTML),
   );
   expect(broken).toEqual([]);
@@ -161,3 +161,14 @@ for (const theme of ['light', 'dark']) {
     });
   }
 }
+
+test('endless animations rest while their section is out of sight and run again in view', async ({ page }) => {
+  await page.goto('/');
+  const running = (selector: string) =>
+    page.locator(selector).evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.timeline === document.timeline && a.effect?.getComputedTiming().iterations === Infinity && a.playState === 'running').length);
+  await expect.poll(() => running('#top')).toBeGreaterThan(0);
+  await expect.poll(() => running('#security')).toBe(0);
+  await scrollTo(page, '#security');
+  await expect.poll(() => running('#security')).toBeGreaterThan(0);
+  await expect.poll(() => running('#top')).toBe(0);
+});

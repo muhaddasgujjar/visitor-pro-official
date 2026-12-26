@@ -8,7 +8,7 @@ type Kind = 'sw' | 'wv' | 'pw' | 'hw';
 /**
  * Splits text into animated words, and into letters if asked. Text between asterisks is highlighted,
  * and \n breaks the line. The position variables (--w for the word, --p from 0 to 1) drive the
- * animations in globals.css. Split letters are hidden from screen readers, which get the plain text.
+ * animations in globals.css. Split letters are drawn by CSS (data-t) and hidden from screen readers, so the text is in the page once.
  */
 export function SplitText({ text, kind, letters = false, markClass = 'vp-mark' }: { text: string; kind: Kind; letters?: boolean; markClass?: string }) {
   const plain = text.replaceAll('*', '').replaceAll('\n', ' ');
@@ -32,9 +32,7 @@ export function SplitText({ text, kind, letters = false, markClass = 'vp-mark' }
       return (
         <span key={i} className={`vp-${kind}`} style={css({ '--w': word++ })}>
           {[...piece].map((letter, j) => (
-            <span key={j} className="vp-lt" style={css({ '--p': progress() })}>
-              {letter}
-            </span>
+            <span key={j} className="vp-lt" data-t={letter} style={css({ '--p': progress() })} />
           ))}
         </span>
       );

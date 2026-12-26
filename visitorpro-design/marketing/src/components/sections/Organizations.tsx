@@ -1,5 +1,8 @@
+import Link from 'next/link';
+
 import { OrgPlaybooks } from '~/components/OrgPlaybooks';
 import { SplitText } from '~/components/SplitText';
+import { industries } from '~/content/industries';
 
 export function Organizations() {
   return (
@@ -17,6 +20,14 @@ export function Organizations() {
         <span className="vp-tx" style={{ fontSize: '13px', fontWeight: 700, color: 'var(--muted)' }}>Tap a card to open its playbook</span>
       </div>
       <OrgPlaybooks />
+      <nav aria-label="Pages by organization" className="vp-more vp-more-row">
+        <span>Read how it works for</span>
+        {industries.map((g) => (
+          <Link key={g.path} href={g.path} prefetch={false}>
+            {g.name}
+          </Link>
+        ))}
+      </nav>
     </section>
   );
 }
