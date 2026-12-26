@@ -6,7 +6,7 @@ import { t } from '~/i18n';
 
 /**
  * Check-ins per two-hour bar (one series, so no legend: the title names it). Bars are the primary hue
- * (validated: 4.9:1 on white), at most 36px wide with a rounded, hatched body on one
+ * (validated: 4.9:1 on white), at most 36px wide with rounded tops on one
  * baseline. Each bar is focusable and shows its value in a tooltip on hover or focus; the peak bar
  * carries its value on the cap, and the same numbers are in a table for screen readers.
  */
@@ -53,12 +53,7 @@ export function TrafficChart({
           const h = Math.max(b.count === 0 ? 0 : 4, Math.round((b.count / max) * height));
           const show = active === i;
           return (
-            <div key={b.label} className="relative flex h-full flex-1 flex-col items-center justify-end">
-              {(i === peak || show) && (
-                <span className="mb-1 text-xs font-extrabold tabular-nums text-ink" aria-hidden>
-                  {b.count}
-                </span>
-              )}
+            <div key={b.label} className="relative h-full flex-1">
               <button
                 type="button"
                 aria-label={t(b.count === 1 ? 'traffic.bar.one' : 'traffic.bar.other', { label: b.label, n: b.count })}
@@ -66,16 +61,20 @@ export function TrafficChart({
                 onPointerLeave={() => setActive(null)}
                 onFocus={() => setActive(i)}
                 onBlur={() => setActive(null)}
-                className="group flex w-full justify-center outline-offset-4"
-                style={{ height: Math.max(h, 12) }}
+                className="group flex h-full w-full flex-col items-center justify-end"
               >
+                {(i === peak || show) && (
+                  <span className="mb-1 text-xs font-extrabold tabular-nums text-ink" aria-hidden>
+                    {b.count}
+                  </span>
+                )}
                 <span
-                  className="mt-auto block w-full max-w-9 rounded-[10px] bg-primary hatched transition-colors group-hover:bg-primary-dark"
+                  className="block flex-none w-full max-w-9 rounded-t-[6px] bg-primary transition-colors group-hover:bg-primary-dark"
                   style={{ height: h }}
                 />
               </button>
               {show && (
-                <span role="tooltip" className="pointer-events-none absolute -top-2 z-10 -translate-y-full whitespace-nowrap rounded-[10px] bg-ink px-2.5 py-1.5 text-xs text-white shadow-lg">
+                <span role="tooltip" className="pointer-events-none absolute -top-2 left-1/2 z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-[10px] bg-ink px-2.5 py-1.5 text-xs text-white shadow-lg">
                   <strong className="font-extrabold">{b.count}</strong> <span className="text-white/75">· {b.label}</span>
                 </span>
               )}

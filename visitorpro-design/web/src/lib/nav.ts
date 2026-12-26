@@ -5,8 +5,7 @@ import type { TranslationKey } from '~/i18n';
 export type NavIcon = 'grid' | 'people' | 'calendar' | 'truck' | 'shield' | 'team' | 'chart' | 'log' | 'book' | 'gear' | 'screen' | 'personAdd';
 
 /**
- * The menu's groups. Reception's daily pages are words along the top; the other two are the icon rail on
- * the left. Each entry names the permission it needs (null: every console role).
+ * The menu's groups, in the order of the sidebar (and of the menu on narrow windows). Each entry names the permission it needs (null: every console role).
  */
 export const NAV_GROUPS = ['reception', 'oversight', 'manage'] as const;
 export type NavGroup = (typeof NAV_GROUPS)[number];

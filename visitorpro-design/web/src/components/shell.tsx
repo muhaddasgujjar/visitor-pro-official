@@ -22,15 +22,13 @@ import { Avatar, buttonClass, cx } from './ui';
 
 const useActiveOrg = () => useSession((s) => s.orgs.find((o) => o.id === s.orgId));
 
-const PILL = 'rounded-full bg-surface p-1.5 shadow-panel';
-
 /** The organization in view; a list to pick from for people with more than one. */
 function OrgSwitcher({ className }: { className?: string }) {
   const session = useSessionApi();
   const orgs = useSession((s) => s.orgs);
   const active = useActiveOrg();
   const choices = orgs.filter((o) => canUseConsole(o.role) || o.id === active?.id);
-  const look = cx('min-h-14 truncate rounded-full bg-surface px-5 text-sm font-bold text-ink shadow-panel', className);
+  const look = cx('min-h-touch truncate rounded-control bg-row px-4 text-sm font-bold text-ink', className);
   if (choices.length < 2) return <p className={cx(look, 'content-center')}>{active?.name}</p>;
   return (
     <label className="min-w-0 flex-1">
@@ -79,7 +77,7 @@ function useMenu() {
   return { open, toggle: () => setOpenOn(open ? null : path), root, button };
 }
 
-const MENU_ROW = 'flex min-h-touch w-full items-center gap-3 rounded-[14px] px-3 text-left text-sm font-semibold text-ink-soft transition hover:bg-row hover:text-ink';
+const MENU_ROW = 'flex min-h-touch w-full items-center gap-3 rounded-control px-3 text-left text-sm font-semibold text-ink-soft transition hover:bg-row hover:text-ink';
 
 /** Who is signed in; on wide windows a menu with Google and signing out. */
 function Account() {
@@ -90,9 +88,9 @@ function Account() {
   const [error, setError] = useState<string | null>(null);
   return (
     <div ref={root} className="relative">
-      <button ref={button} type="button" aria-expanded={open} aria-controls="account-menu" onClick={toggle} className={cx(PILL, 'flex min-h-14 items-center gap-2.5 text-left transition hover:shadow-raised sm:pr-4')}>
+      <button ref={button} type="button" aria-expanded={open} aria-controls="account-menu" onClick={toggle} className={'flex min-h-touch items-center gap-2.5 rounded-control p-1 text-left transition hover:bg-row sm:pr-3'}>
         <span className="sr-only">{t('header.account')}</span>
-        <Avatar name={user?.name ?? '?'} size={42} />
+        <Avatar name={user?.name ?? '?'} size={38} />
         <span className="hidden min-w-0 max-w-36 text-sm leading-tight sm:block">
           <span className="block truncate font-bold">{user?.name}</span>
           <span className="block text-xs font-semibold text-muted">{role ? t(`role.${role}`) : null}</span>
@@ -102,8 +100,8 @@ function Account() {
         </svg>
       </button>
       {open && (
-        <div id="account-menu" className="absolute right-0 z-40 mt-2 w-72 animate-rise rounded-[24px] bg-surface p-2.5 shadow-[0_30px_60px_-24px_rgb(15_27_61/.45)] ring-1 ring-border">
-          <div className="mb-1.5 rounded-[16px] bg-row p-3.5 text-sm">
+        <div id="account-menu" className="absolute right-0 z-40 mt-2 w-72 animate-rise rounded-panel bg-surface p-2.5 shadow-[0_30px_60px_-24px_rgb(15_27_61/.45)] ring-1 ring-border">
+          <div className="mb-1.5 rounded-control bg-row p-3.5 text-sm">
             <p className="truncate font-bold">{user?.name}</p>
             <p className="truncate text-xs font-semibold text-muted">{user?.email ?? user?.username}</p>
           </div>
@@ -129,66 +127,46 @@ function useEntries() {
   return NAV.filter((n) => role && (n.needs === null || can(role, n.needs))).map((n) => ({ ...n, on: n.href === '/' ? path === '/' : path.startsWith(n.href) }));
 }
 
-/** Reception's pages, along the top of wide windows. */
-function TopNavigation() {
-  return (
-    <nav aria-label={t('nav.label')} className={cx(PILL, 'hidden xl:block')}>
-      <ul className="flex">
-        {useEntries()
-          .filter((n) => n.group === 'reception')
-          .map((n) => (
-            <li key={n.href}>
-              <Link
-                href={n.href}
-                aria-current={n.on ? 'page' : undefined}
-                className={cx('flex min-h-touch items-center whitespace-nowrap rounded-full px-4 text-sm font-semibold transition 2xl:px-5 2xl:text-[15px]', n.on ? 'ink-pill' : 'text-ink-soft hover:bg-row hover:text-ink')}
-              >
-                {t(n.label)}
-              </Link>
-            </li>
-          ))}
-      </ul>
-    </nav>
-  );
-}
+const ENTRY = 'flex items-center gap-3 rounded-control px-3 text-sm font-semibold transition';
+const entryTone = (on: boolean) => (on ? 'bg-primary text-white shadow-primary' : 'text-ink-soft hover:bg-row hover:text-ink');
 
-const RAIL_ITEM = 'group relative flex h-11 w-11 items-center justify-center rounded-full transition';
-
-/** The name of an icon, beside it, on hover and keyboard focus. */
-const RailLabel = ({ children }: { children: ReactNode }) => (
-  <span aria-hidden className="pointer-events-none absolute left-[calc(100%+14px)] z-40 whitespace-nowrap rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-lg transition group-hover:opacity-100 group-focus-visible:opacity-100">
-    {children}
-  </span>
-);
-
-/** Insight and setup as icons down the left of wide windows; signing out at the foot. */
-function Rail() {
+/** Every page by name, in one place down the left of wide windows. */
+function Sidebar() {
   const session = useSessionApi();
   const entries = useEntries();
   return (
-    <aside className="sticky top-[88px] hidden h-[calc(100vh-104px)] flex-none flex-col gap-3 xl:flex">
-      <nav aria-label={t('nav.more')} className="flex flex-col gap-3">
-        {NAV_GROUPS.filter((g) => g !== 'reception').map((group) => {
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-surface px-3 lg:flex">
+      <Link href="/" className="flex h-[72px] flex-none items-center gap-3 px-3">
+        <Logo size={36} />
+        <span className="text-lg font-bold tracking-tight">{t('app.name')}</span>
+      </Link>
+      <nav aria-label={t('nav.label')} className="min-h-0 flex-1 overflow-y-auto pb-3">
+        {NAV_GROUPS.map((group) => {
           const items = entries.filter((n) => n.group === group);
           if (items.length === 0) return null;
           return (
-            <ul key={group} aria-label={t(`nav.group.${group}`)} className={cx(PILL, 'flex flex-col gap-1')}>
-              {items.map((n) => (
-                <li key={n.href}>
-                  <Link href={n.href} aria-label={t(n.label)} aria-current={n.on ? 'page' : undefined} className={cx(RAIL_ITEM, n.on ? 'ink-pill' : 'text-ink-soft hover:bg-row hover:text-ink')}>
-                    <NavGlyph icon={n.icon} />
-                    <RailLabel>{t(n.label)}</RailLabel>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <div key={group} className="mb-3">
+              <p id={`side-${group}`} className="px-3 pt-1 pb-1.5 text-xs font-semibold text-muted">
+                {t(`nav.group.${group}`)}
+              </p>
+              <ul aria-labelledby={`side-${group}`} className="flex flex-col gap-0.5">
+                {items.map((n) => (
+                  <li key={n.href}>
+                    <Link href={n.href} aria-current={n.on ? 'page' : undefined} className={cx(ENTRY, 'min-h-10', entryTone(n.on))}>
+                      <NavGlyph icon={n.icon} />
+                      {t(n.label)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
           );
         })}
       </nav>
-      <div className={cx(PILL, 'mt-auto')}>
-        <button type="button" onClick={() => void session.signOut()} aria-label={t('header.signOut')} className={cx(RAIL_ITEM, 'text-ink-soft hover:bg-danger-soft hover:text-danger')}>
+      <div className="flex-none border-t border-border py-3">
+        <button type="button" onClick={() => void session.signOut()} className={cx(ENTRY, 'min-h-touch w-full text-ink-soft hover:bg-danger-soft hover:text-danger')}>
           <SignOutGlyph />
-          <RailLabel>{t('header.signOut')}</RailLabel>
+          {t('header.signOut')}
         </button>
       </div>
     </aside>
@@ -200,17 +178,17 @@ function CompactMenu() {
   const { open, toggle, root, button } = useMenu();
   const entries = useEntries();
   return (
-    <div ref={root} className="xl:hidden">
-      <button ref={button} type="button" aria-expanded={open} aria-controls="console-menu" onClick={toggle} className="ink-pill flex min-h-14 items-center gap-2 rounded-full px-5 text-sm font-bold">
+    <div ref={root} className="lg:hidden">
+      <button ref={button} type="button" aria-expanded={open} aria-controls="console-menu" onClick={toggle} className={buttonClass('primary', 'px-4 text-sm')}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
           <path d={open ? 'M6 6l12 12M18 6 6 18' : 'M4 7h16M4 12h16M4 17h16'} />
         </svg>
         {t('nav.menu')}
       </button>
       {open && (
-        <div id="console-menu" className="absolute inset-x-4 top-[calc(100%+4px)] z-40 max-h-[calc(100dvh-100px)] animate-rise overflow-y-auto rounded-[26px] bg-surface p-4 shadow-[0_30px_60px_-24px_rgb(15_27_61/.45)] ring-1 ring-border sm:left-auto sm:w-[420px]">
+        <div id="console-menu" className="absolute inset-x-4 top-[calc(100%+4px)] z-40 max-h-[calc(100dvh-100px)] animate-rise overflow-y-auto rounded-panel bg-surface p-4 shadow-[0_30px_60px_-24px_rgb(15_27_61/.45)] ring-1 ring-border sm:left-auto sm:w-[420px]">
           <div className="mb-3 flex sm:hidden">
-            <OrgSwitcher className="w-full bg-row shadow-none" />
+            <OrgSwitcher className="w-full" />
           </div>
           <nav aria-label={t('nav.label')} className="flex flex-col gap-4">
             {NAV_GROUPS.map((group) => {
@@ -224,7 +202,7 @@ function CompactMenu() {
                   <ul aria-labelledby={`menu-${group}`} className="grid grid-cols-1 gap-1 min-[400px]:grid-cols-2">
                     {items.map((n) => (
                       <li key={n.href}>
-                        <Link href={n.href} aria-current={n.on ? 'page' : undefined} className={cx('flex min-h-12 items-center gap-2.5 rounded-[14px] px-3 text-sm font-semibold transition', n.on ? 'ink-pill' : 'text-ink-soft hover:bg-row hover:text-ink')}>
+                        <Link href={n.href} aria-current={n.on ? 'page' : undefined} className={cx(ENTRY, 'min-h-12', entryTone(n.on))}>
                           <NavGlyph icon={n.icon} />
                           {t(n.label)}
                         </Link>
@@ -243,16 +221,13 @@ function CompactMenu() {
 
 function TopBar() {
   return (
-    <div className="sticky top-0 z-30 flex items-center gap-2 bg-bg/85 px-4 py-3 backdrop-blur-md lg:px-6">
-      <Link href="/" aria-label={t('app.name')} className={cx(PILL, 'flex min-h-14 items-center gap-2.5 sm:pr-5 xl:max-2xl:pr-1.5')}>
-        <Logo size={42} />
-        <span className="hidden text-[17px] font-bold tracking-tight sm:block xl:max-2xl:hidden">{t('app.name')}</span>
+    <div className="sticky top-0 z-20 flex h-[72px] items-center gap-2 border-b border-border bg-surface px-4 lg:px-8">
+      <Link href="/" aria-label={t('app.name')} className="mr-auto flex min-h-touch items-center gap-2.5 lg:hidden">
+        <Logo size={38} />
+        <span className="hidden text-[17px] font-bold tracking-tight sm:block">{t('app.name')}</span>
       </Link>
-      <div className="mx-auto">
-        <TopNavigation />
-      </div>
-      <div className="hidden min-w-0 sm:block">
-        <OrgSwitcher className="max-w-52" />
+      <div className="hidden min-w-0 sm:block lg:mr-auto">
+        <OrgSwitcher className="max-w-72" />
       </div>
       <Account />
       <CompactMenu />
@@ -297,13 +272,13 @@ function Header({ title, greet, quickActions }: { title: string; greet: boolean;
   const active = useActiveOrg();
   const site = active?.sites.find((s) => s.id === active.siteId)?.name ?? active?.sites[0]?.name;
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4 pt-4 lg:pt-6">
+    <header className="flex flex-wrap items-end justify-between gap-4">
       <div>
         <p className="text-sm font-semibold text-muted">
           {longDate(new Date())}
           {site ? ` · ${site}` : ''}
         </p>
-        <h1 className="mt-1 text-[32px] font-semibold leading-tight tracking-[-0.045em] sm:text-[40px]">{greet && name ? greeting(name, new Date().getHours()) : title}</h1>
+        <h1 className="mt-1 text-[26px] font-bold leading-tight tracking-[-0.03em] sm:text-[30px]">{greet && name ? greeting(name, new Date().getHours()) : title}</h1>
       </div>
       {quickActions && <QuickActions />}
     </header>
@@ -328,15 +303,13 @@ export function Allowed({ needs, children }: { needs: Action; children: ReactNod
  */
 export function Shell({ title, needs, greet = false, quickActions = false, children }: { title: string; needs?: Action; greet?: boolean; quickActions?: boolean; children: ReactNode }) {
   return (
-    <div className="mx-auto min-h-screen max-w-[1760px]">
+    <div className="min-h-screen lg:pl-64">
+      <Sidebar />
       <OfflineBanner />
       <TopBar />
-      <div className="flex gap-6 px-4 pb-10 lg:px-6">
-        <Rail />
-        <div className="min-w-0 flex-1">
-          <Header title={title} greet={greet} quickActions={quickActions} />
-          <main className="animate-rise pt-6">{needs ? <Allowed needs={needs}>{children}</Allowed> : children}</main>
-        </div>
+      <div className="mx-auto max-w-[1480px] px-4 pt-6 pb-10 lg:px-8">
+        <Header title={title} greet={greet} quickActions={quickActions} />
+        <main className="animate-rise pt-6">{needs ? <Allowed needs={needs}>{children}</Allowed> : children}</main>
       </div>
     </div>
   );

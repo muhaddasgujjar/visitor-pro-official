@@ -2,43 +2,30 @@ import type { ReactNode } from 'react';
 
 import { cx } from './ui';
 
-type StatProps = {
-  label: string;
-  value: number;
-  note: ReactNode;
-  icon?: ReactNode;
-  /** `feature`: the one number the page is about. `alert`: something waits for a person. */
-  tone?: 'plain' | 'feature' | 'alert';
-  /** A tile inside a white card, instead of a card of its own. */
-  inset?: boolean;
+/** The color of a card's icon; `alert` also colors the number: something waits for a person. */
+export type StatTone = 'plain' | 'onSite' | 'expected' | 'left' | 'alert';
+
+const ICON: Record<StatTone, string> = {
+  plain: 'bg-row text-ink-soft',
+  onSite: 'bg-primary-soft text-on-site',
+  expected: 'bg-warning-soft text-warning',
+  left: 'bg-[#dcf4f2] text-[#0b6e6b]',
+  alert: 'bg-danger-soft text-danger',
 };
 
-export function Stat({ label, value, note, icon, tone = 'plain', inset = false }: StatProps) {
-  const feature = tone === 'feature';
+export function Stat({ label, value, note, icon, tone = 'plain' }: { label: string; value: number; note: ReactNode; icon?: ReactNode; tone?: StatTone }) {
   return (
-    <section
-      className={cx(
-        'flex min-h-[148px] flex-col p-4 sm:min-h-[158px] sm:p-5',
-        inset ? 'rounded-[20px]' : 'rounded-panel shadow-panel',
-        feature ? 'brand-surface' : inset ? 'bg-row' : 'bg-surface',
-      )}
-    >
+    <section className="flex flex-col rounded-panel bg-surface p-4 shadow-panel sm:p-5">
       <div className="flex items-start justify-between gap-2">
-        <p className={cx('text-sm font-semibold sm:text-[15px]', feature ? 'text-white' : 'text-ink-soft')}>{label}</p>
+        <p className="text-sm font-semibold text-ink-soft">{label}</p>
         {icon && (
-          <span
-            aria-hidden
-            className={cx(
-              'flex h-9 w-9 flex-none items-center justify-center rounded-full',
-              feature ? 'bg-white/18 text-white' : tone === 'alert' ? 'bg-danger-soft text-danger' : inset ? 'bg-surface text-ink shadow-raised' : 'bg-row text-ink',
-            )}
-          >
+          <span aria-hidden className={cx('flex h-10 w-10 flex-none items-center justify-center rounded-control max-sm:hidden', ICON[tone])}>
             {icon}
           </span>
         )}
       </div>
-      <p className={cx('mt-auto text-[42px] font-semibold leading-none tracking-[-0.045em] tabular-nums', tone === 'alert' && 'text-danger')}>{value}</p>
-      <p className={cx('mt-2.5 text-[13px] font-semibold', feature ? 'text-white' : 'text-muted')}>{note}</p>
+      <p className={cx('mt-2 text-[34px] font-bold leading-none tracking-[-0.03em] tabular-nums', tone === 'alert' && 'text-danger')}>{value}</p>
+      <p className="mt-3 text-[13px] font-semibold text-muted">{note}</p>
     </section>
   );
 }

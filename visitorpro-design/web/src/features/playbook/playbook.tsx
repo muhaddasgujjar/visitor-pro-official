@@ -327,7 +327,7 @@ function Editor({ data }: { data: OrgPlaybook }) {
 
       <div
         className={cx(
-          'fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 px-6 py-3 backdrop-blur lg:left-[264px]',
+          'fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 px-6 py-3 backdrop-blur lg:left-64',
           !dirty && problems.length === 0 && !done && !save.isError && 'hidden',
         )}
       >
