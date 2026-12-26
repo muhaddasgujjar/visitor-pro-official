@@ -1,13 +1,14 @@
 # Putting VisitorPro online
 
-Everything runs on one server with Docker: Caddy (HTTPS from Let's Encrypt), the web console, the API
+Everything runs on one server with Docker: Caddy (HTTPS from Let's Encrypt), the marketing site, the web console, the API
 and its worker, PostgreSQL, Redis, the private file store and nightly database backups. The target is
 an Oracle Cloud **Always Free** Arm server, so hosting costs nothing; any Linux server with Docker
 works the same way.
 
 | Name | What answers there |
 | --- | --- |
-| `visitorpro.halyxtechnologies.com` | the web console |
+| `visitorpro.halyxtechnologies.com` | the marketing site, and the Android test app under `/download/` |
+| `visitorpro-console.halyxtechnologies.com` | the web console |
 | `visitorpro-api.halyxtechnologies.com` | the API (`/v1`), its WebSocket and the pass-card pages |
 | `visitorpro-files.halyxtechnologies.com` | the file store; only 60-second signed links work |
 
@@ -48,8 +49,8 @@ Docker.
 
 ## 2. DNS at Spaceship (once)
 
-In Spaceship, for `halyxtechnologies.com`, add three **A** records pointing at the reserved IP:
-`visitorpro`, `visitorpro-api` and `visitorpro-files`. Do not change any other record: the company
+In Spaceship, for `halyxtechnologies.com`, add four **A** records pointing at the reserved IP:
+`visitorpro`, `visitorpro-console`, `visitorpro-api` and `visitorpro-files`. Do not change any other record: the company
 website and its email stay as they are.
 
 ## 3. Email (once)
@@ -102,6 +103,21 @@ EXPO_PUBLIC_API_URL=https://visitorpro-api.halyxtechnologies.com/v1
 
 Production app builds refuse a plain `http://` address.
 
+### The Android test app
+
+Until the app is on Google Play, people can install a test build from the marketing site.
+
+1. On GitHub, run the workflow **Android test app** (Actions, or `gh workflow run android-apk.yml`). It
+   builds the APK against the public API and starts it once in an emulator.
+2. Put the file on the server: `gh run download <run id> -n visitorpro-apk`, then
+   `scp visitorpro.apk ubuntu@<server>:visitor-pro-official/visitorpro-design/deploy/downloads/`.
+3. The first time, set `ANDROID_APK_URL=/download/visitorpro.apk` in `.env` and run
+   `docker compose up -d --build marketing`. A newer file needs only step 2.
+
+**When the app is on Google Play:** set `GOOGLE_PLAY_URL`, empty `ANDROID_APK_URL`, rebuild `marketing` as
+above and delete the file from `downloads/`. The test app is a separate app on the phone ("VisitorPro
+(preview)"), so testers can install the one from Google Play next to it and then remove the test app.
+
 ## Updates
 
 ```sh
@@ -136,6 +152,7 @@ docker compose up -d                                 # migrations newer than the
 
 ## Checks after a change
 
-- `https://visitorpro.halyxtechnologies.com` shows the sign-in page with a valid certificate.
+- `https://visitorpro.halyxtechnologies.com` shows the marketing site, and its "Console sign in" leads to the
+  sign-in page, both with a valid certificate.
 - Signing in, a check-in from the phone and the live count on the dashboard all work.
 - `docker compose logs -f api worker` shows no errors.

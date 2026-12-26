@@ -114,7 +114,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #2456E8;outline-offset:2p
 .vp-cnum::before{content:counter(vpn)}
 @keyframes vpcount{from{--vpn:0}to{--vpn:var(--to,0)}}
 @supports (animation-timeline:view()){.vp-cnum{animation:vpcount linear both;animation-timeline:view();animation-range:entry 0% entry 100%}}
-.vp-dlbar{position:absolute;left:50%;bottom:18px;width:min(780px,calc(100vw - 24px));box-sizing:border-box;display:flex;align-items:center;gap:14px;padding:10px 10px 10px 14px;border-radius:22px;background:var(--dlbg);backdrop-filter:blur(18px) saturate(1.5);border:1px solid var(--line2);box-shadow:0 24px 60px -20px rgba(15,27,61,.5);animation:vpdl .8s cubic-bezier(.2,.8,.2,1) .3s both}
+.vp-dlbar{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;width:min(780px,calc(100vw - 24px));box-sizing:border-box;display:flex;align-items:center;gap:14px;padding:10px 10px 10px 14px;border-radius:22px;background:var(--dlbg);backdrop-filter:blur(18px) saturate(1.5);border:1px solid var(--line2);box-shadow:0 24px 60px -20px rgba(15,27,61,.5);animation:vpdl .8s cubic-bezier(.2,.8,.2,1) .3s both}
 @keyframes vpdl{from{opacity:0;transform:translate(-50%,28px)}to{opacity:1;transform:translate(-50%,0)}}
 .vp-dlx{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:center}
 .vp-dlx:hover{background:var(--tint2);color:var(--ink)}
@@ -128,7 +128,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #2456E8;outline-offset:2p
 .vp-dark{background:#0F1B3D;color:#fff;box-shadow:0 14px 30px -12px rgba(15,27,61,.6)}
 .vp-dark:hover{background:#1B2B5C;color:#fff}
 .vp-hero a:focus-visible,.vp-hero button:focus-visible{outline-color:var(--acc)}
-@media (max-width:700px){.vp-navlinks{display:none !important}}
+@media (max-width:1099px){.vp-navlinks{display:none !important}}
 @keyframes vprise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
 @keyframes vpgrow{from{transform:scaleY(.15);opacity:.4}to{transform:scaleY(1);opacity:1}}
 @keyframes vppulse{0%{box-shadow:0 0 0 0 rgba(94,230,168,.8)}100%{box-shadow:0 0 0 10px rgba(94,230,168,0)}}
@@ -626,3 +626,19 @@ body:has(.vp-theme-dark){background:#060B1A}
 @media (min-width:1100px){.vp-signin{display:inline-flex}}
 .vp-tour-progress{display:block;height:3px;border-radius:3px;background:#2456E8;transform-origin:left;animation:vptour 6s linear both}
 @keyframes vptour{from{transform:scaleX(0)}to{transform:none}}
+.vp-menu{position:relative}
+.vp-menu-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(255,255,255,.22);background:transparent;color:#fff;font-weight:600;font-size:14.5px;white-space:nowrap}
+.vp-menu-btn:hover{background:rgba(255,255,255,.1)}
+.vp-menu-list{position:absolute;right:-6px;top:calc(100% + 16px);width:min(290px,calc(100vw - 40px));box-sizing:border-box;padding:10px;border-radius:24px;background:#0F1B3D;border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 60px -20px rgba(0,0,0,.6);animation:vprise .3s cubic-bezier(.2,.8,.2,1) both}
+.vp-menu-list a{display:flex;align-items:center;min-height:48px;padding:0 16px;border-radius:16px;color:#E4E9F7;font-size:16px;font-weight:600}
+.vp-menu-list a:hover,.vp-menu-list a:focus-visible{background:rgba(255,255,255,.1);color:#fff}
+.vp-menu-list .vp-menu-console{margin-top:8px;justify-content:center;background:#2456E8;color:#fff}
+.vp-menu-list .vp-menu-console:hover,.vp-menu-list .vp-menu-console:focus-visible{background:#1B3FB8}
+.vp-menu-list[hidden]{display:none}
+@media (max-height:480px){.vp-menu-list{max-height:calc(100vh - 100px);overflow-y:auto}}
+@media (min-width:1100px){.vp-menu{display:none}}
+@media (prefers-reduced-motion:reduce){.vp-menu-list{animation:none}}
+/* The tour's dots are small to look at, not to tap; its stage is drawn at two thirds on phones. */
+.vp-tdot{position:relative}
+.vp-tdot::before{content:'';position:absolute;inset:-20px -3.5px}
+@media (max-width:700px){.vp-tourstage .vp-pager{width:64px !important;height:64px !important;margin-top:-12px;margin-bottom:-12px}.vp-tourstage .vp-pager svg{width:26px;height:26px}.vp-tourstage .vp-tourstep,.vp-tourstage .vp-tourstep button{font-size:19px !important}.vp-tourstage .vp-tourstep button{padding:10px 4px !important}.vp-tourstage .vp-tourstep{margin-top:4px}}

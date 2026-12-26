@@ -34,8 +34,12 @@ export function buildConfig(config: ExpoConfig, env: BuildEnv): ExpoConfig {
   if (env.GOOGLE_IOS_URL_SCHEME) {
     plugins.push(['@react-native-google-signin/google-signin', { iosUrlScheme: env.GOOGLE_IOS_URL_SCHEME }]);
   }
+  // The test build is its own app on the phone. It is signed with another key than the one from the store,
+  // and with the same id Android would refuse to install the store's app over it.
+  const android = appEnv === 'preview' && config.android?.package ? { ...config.android, package: `${config.android.package}.preview` } : config.android;
   return {
     ...config,
+    android,
     name: appEnv === 'production' ? 'VisitorPro' : `VisitorPro (${appEnv})`,
     slug: config.slug ?? 'visitorpro',
     plugins,

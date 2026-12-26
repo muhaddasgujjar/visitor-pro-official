@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 
 import { site } from '~/lib/site';
 
-/** A link to a store, or the same button without a link while the app is not published there. */
+/** A link to a store or the test app, or the same button without a link while the app is not published there. */
 export function StoreLink({ href, style, children }: { href: string | null; style: CSSProperties; children: ReactNode }) {
   if (!href) {
     return (
@@ -31,6 +31,7 @@ function Label({ small, name }: { small: string; name: string }) {
 
 export function StoreButtons() {
   return (
+    <>
     <div style={{ marginTop: '40px', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '12px' }}>
       <StoreLink href={site.appStoreUrl} style={large}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -39,12 +40,18 @@ export function StoreButtons() {
         </svg>
         <Label small={site.appStoreUrl ? 'Download on the' : 'Coming soon on the'} name="App Store" />
       </StoreLink>
-      <StoreLink href={site.googlePlayUrl} style={large}>
+      <StoreLink href={site.googlePlayUrl ?? site.apkUrl} style={large}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M6 3l14 9-14 9z" />
         </svg>
-        <Label small={site.googlePlayUrl ? 'Get it on' : 'Coming soon on'} name="Google Play" />
+        {site.apkUrl ? <Label small="Download the test app" name="Android" /> : <Label small={site.googlePlayUrl ? 'Get it on' : 'Coming soon on'} name="Google Play" />}
       </StoreLink>
     </div>
+    {site.apkUrl && (
+      <p style={{ margin: '14px auto 0', maxWidth: '520px', textAlign: 'center', fontSize: '14px', lineHeight: 1.55, color: 'var(--muted)' }}>
+        A test version for Android 7 or newer. If your phone asks, allow your browser to install apps. The app is coming to Google Play soon.
+      </p>
+    )}
+    </>
   );
 }

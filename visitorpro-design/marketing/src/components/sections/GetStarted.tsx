@@ -3,7 +3,7 @@ import { site } from '~/lib/site';
 
 /** The closing call to action. */
 export function GetStarted() {
-  const appUrl = site.downloadUrl ?? site.appStoreUrl ?? site.googlePlayUrl;
+  const appUrl = site.apkUrl ?? site.downloadUrl ?? site.appStoreUrl ?? site.googlePlayUrl;
   return (
     <section id="start" style={{ maxWidth: '1240px', margin: '0 auto', padding: '96px 32px' }}>
       <div style={{ color: '#fff', textAlign: 'center', position: 'relative', overflow: 'hidden' }}>
@@ -15,7 +15,7 @@ export function GetStarted() {
         </p>
         <div style={{ position: 'relative', marginTop: '36px', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '14px' }}>
           {appUrl ? (
-            <a className="vp-btn" href={appUrl} style={{ background: '#2456E8', color: '#fff' }}>Get the mobile app</a>
+            <a className="vp-btn" href={appUrl} style={{ background: '#2456E8', color: '#fff' }}>{site.apkUrl ? 'Get the Android app' : 'Get the mobile app'}</a>
           ) : (
             <span className="vp-btn vp-soon" style={{ background: '#2456E8', color: '#fff' }}>Mobile app coming soon</span>
           )}

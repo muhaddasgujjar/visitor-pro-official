@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
+/** As in the build under test: with it, the Android test app is offered. */
+const APK = process.env.ANDROID_APK_URL;
 const PHONE = { width: 390, height: 844 };
 
 const scrollTo = (page: Page, selector: string, extra = 0) =>
@@ -22,7 +24,7 @@ test('loads without errors, and every link on the page leads somewhere', async (
   const broken = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLAnchorElement>('a')].filter((a) => {
       const href = a.getAttribute('href') ?? '';
-      return href.startsWith('#') ? !document.getElementById(href.slice(1)) : !/^https:\/\/|^http:\/\/localhost:/.test(href);
+      return href.startsWith('#') ? !document.getElementById(href.slice(1)) : !/^https:\/\/|^http:\/\/localhost:|^\/download\//.test(href);
     }).map((a) => a.outerHTML),
   );
   expect(broken).toEqual([]);
@@ -32,15 +34,49 @@ test('loads without errors, and every link on the page leads somewhere', async (
 test('the web console can be reached from the header and the footer', async ({ page }) => {
   await page.goto('/');
   for (const part of ['header', 'footer']) {
-    await expect(page.locator(part).getByRole('link', { name: 'Console sign in' })).toHaveAttribute('href', /^https?:/);
+    await expect(page.locator(part).getByRole('link', { name: 'Console sign in' }).first()).toHaveAttribute('href', /^https?:/);
   }
+});
+
+test('on a phone the menu leads to the sections and the web console', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto('/');
+  const header = page.locator('header');
+  const toggle = header.getByRole('button', { name: 'Menu' });
+  await expect(header.getByRole('link', { name: 'Console sign in' })).toBeHidden();
+  await toggle.click();
+  await expect(header.getByRole('link', { name: 'Console sign in' })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await header.getByRole('link', { name: 'Security' }).click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#security')).toBeInViewport();
+});
+
+test('without motion the download bar is inside the window', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 820, height: 900 });
+  await page.goto('/');
+  await scrollTo(page, '#why');
+  await expect(page.getByRole('region', { name: 'Get the Visitor Pro app' })).toBeInViewport({ ratio: 1 });
 });
 
 test('unpublished apps are announced, not linked', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#app').getByText('Coming soon on the')).toBeVisible();
   await expect(page.getByRole('link', { name: /App Store|Google Play/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /QR code/ })).toHaveCount(0);
+  if (!APK) await expect(page.getByRole('button', { name: /QR code/ })).toHaveCount(0);
+});
+
+test('the Android test app can be downloaded, by link and by QR code', async ({ page }) => {
+  test.skip(!APK, 'built without ANDROID_APK_URL');
+  await page.goto('/');
+  await expect(page.locator('#app').getByRole('link', { name: /Download the test app/ })).toHaveAttribute('href', APK!);
+  await expect(page.locator('#start').getByRole('link', { name: 'Get the Android app' })).toHaveAttribute('href', APK!);
+  await scrollTo(page, '#why');
+  await page.getByRole('button', { name: /QR code/ }).click();
+  await expect(page.getByRole('dialog', { name: /QR code/ })).toBeVisible();
 });
 
 test('the dark theme is remembered and there from the first paint', async ({ page }) => {

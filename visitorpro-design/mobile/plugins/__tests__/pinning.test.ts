@@ -43,6 +43,12 @@ describe('build configuration', () => {
     expect(config.plugins).toEqual(['expo-router']);
   });
 
+  it('a test build installs next to the app from the store', () => {
+    const app = { ...base, android: { package: 'com.visitorpro.app', versionCode: 1 } };
+    expect(buildConfig(app, { EXPO_PUBLIC_APP_ENV: 'preview' }).android).toEqual({ package: 'com.visitorpro.app.preview', versionCode: 1 });
+    expect(buildConfig(app, {}).android?.package).toBe('com.visitorpro.app');
+  });
+
   it('a production build needs the HTTPS API and two pins', () => {
     expect(() => buildConfig(base, { EXPO_PUBLIC_APP_ENV: 'production' })).toThrow(/EXPO_PUBLIC_API_URL/);
     expect(() => buildConfig(base, { EXPO_PUBLIC_APP_ENV: 'production', EXPO_PUBLIC_API_URL: 'http://api.visitorpro.example' })).toThrow(/https/);

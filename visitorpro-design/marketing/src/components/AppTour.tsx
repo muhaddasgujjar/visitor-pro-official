@@ -135,14 +135,14 @@ export function AppTour() {
             </button>
             <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
               {tourSteps.map((step, i) => (
-                <button key={step.label} onClick={() => goTo(i)} aria-label={`Go to ${step.label}`} aria-pressed={i === current} style={dotStyle(i === current)} />
+                <button key={step.label} className="vp-tdot" onClick={() => goTo(i)} aria-label={`Go to ${step.label}`} aria-pressed={i === current} style={dotStyle(i === current)} />
               ))}
             </div>
             <button className="vp-pager" onClick={next} aria-label="Next screen" style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#2456E8', border: '1.5px solid #2456E8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
             </button>
           </div>
-          <div className="vp-ts" style={{ position: 'absolute', left: 0, right: 0, top: '672px', textAlign: 'center', fontSize: '13px', fontWeight: 700, color: 'var(--muted)' }}>Step {current + 1} of {STEPS} ·{' '}{pinned ? (
+          <div className="vp-ts vp-tourstep" style={{ position: 'absolute', left: 0, right: 0, top: '672px', textAlign: 'center', fontSize: '13px', fontWeight: 700, color: 'var(--muted)' }}>Step {current + 1} of {STEPS} ·{' '}{pinned ? (
                   <span>Scroll to explore</span>
                 ) : (
                   <button onClick={() => setAuto(!auto)} style={{ fontSize: '13px', fontWeight: 800, color: 'var(--acc)', textDecoration: 'underline', background: 'none', border: 0, padding: 0 }}>{auto ? 'Pause tour' : 'Play tour'}</button>

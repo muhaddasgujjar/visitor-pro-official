@@ -1,0 +1,98 @@
+# The Android test app that the marketing site offers until the app is on Google Play
+# (visitorpro-design/deploy/README.md, "The Android test app"). Started by hand.
+#
+# It is signed with the project template's debug key, so it can never pass for the store's app: that one
+# has its own id and key.
+name: Android test app
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: The API the app talks to
+        default: https://visitorpro-api.halyxtechnologies.com/v1
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Build and start the APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: visitorpro-design/mobile
+    env:
+      EXPO_PUBLIC_APP_ENV: preview
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
+      # No Sentry account here: do not try to upload source maps.
+      SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: visitorpro-design/mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build for phones
+        working-directory: visitorpro-design/mobile/android
+        run: |
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/visitorpro.apk"
+
+      - name: Describe it
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/aapt" dump badging "$RUNNER_TEMP/visitorpro.apk" | grep -E "^package|sdkVersion|targetSdk|uses-permission|application-label:|native-code"
+          "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/visitorpro.apk" | head -3
+          ls -l "$RUNNER_TEMP/visitorpro.apk"; sha256sum "$RUNNER_TEMP/visitorpro.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visitorpro-apk
+          path: ${{ runner.temp }}/visitorpro.apk
+          retention-days: 30
+
+      # The emulator is x86: the same app, built for it.
+      - name: Build for the emulator
+        working-directory: visitorpro-design/mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+
+      - name: Install and start it
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image='system-images;android-34;google_apis;x86_64'
+          (yes || true) | "$sdk/sdkmanager" --install "$image" emulator platform-tools > /dev/null
+          echo no | "$sdk/avdmanager" create avd -n phone -k "$image" -d pixel_6
+          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          adb="$ANDROID_HOME/platform-tools/adb"
+          timeout 420 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          "$adb" install android/app/build/outputs/apk/release/app-release.apk
+          "$adb" logcat -c
+          "$adb" shell monkey -p com.visitorpro.app.preview -c android.intent.category.LAUNCHER 1
+          sleep 30
+          "$adb" exec-out screencap -p > "$RUNNER_TEMP/started.png"
+          "$adb" logcat -d '*:E' > "$RUNNER_TEMP/errors.txt"
+          "$adb" shell pidof com.visitorpro.app.preview || { echo 'The app is not running'; grep -A20 'FATAL EXCEPTION' "$RUNNER_TEMP/errors.txt"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: first-start
+          path: |
+            ${{ runner.temp }}/started.png
+            ${{ runner.temp }}/errors.txt
+          if-no-files-found: ignore
+          retention-days: 7

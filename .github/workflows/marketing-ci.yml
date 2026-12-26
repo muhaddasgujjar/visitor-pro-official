@@ -23,6 +23,9 @@ jobs:
     name: Lint, type-check, build and browser tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # As the live site is built until the app is on Google Play.
+      ANDROID_APK_URL: /download/visitorpro.apk
     defaults:
       run:
         working-directory: visitorpro-design/marketing

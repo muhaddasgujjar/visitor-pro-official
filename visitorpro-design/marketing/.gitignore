@@ -47,3 +47,6 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /blob-report/
+
+# The Android test app: a build, served from the server (deploy/README.md).
+/public/download/

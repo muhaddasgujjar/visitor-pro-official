@@ -1,5 +1,5 @@
-# VisitorPro in production on one server: Caddy (HTTPS from Let's Encrypt) in front of the web console,
-# the API (with its WebSocket) and the file store; PostgreSQL, Redis, the worker and nightly database
+# VisitorPro in production on one server: Caddy (HTTPS from Let's Encrypt) in front of the marketing
+# site, the web console, the API (with its WebSocket) and the file store; PostgreSQL, Redis, the worker and nightly database
 # backups behind it. Only ports 80 and 443 are open to the internet.
 #
 # Settings and secrets come from deploy/.env (made by ./init-env.sh, never committed). See README.md.
@@ -57,15 +57,17 @@ services:
     restart: unless-stopped
     ports: ['80:80', '443:443', '443:443/udp']
     environment:
+      SITE_HOST: ${SITE_HOST:?}
       CONSOLE_HOST: ${CONSOLE_HOST:?}
       API_HOST: ${API_HOST:?}
       FILES_HOST: ${FILES_HOST:?}
       ACME_EMAIL: ${ACME_EMAIL:?}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./downloads:/srv/downloads:ro
       - caddy-data:/data
       - caddy-config:/config
-    depends_on: [api, web, s3]
+    depends_on: [api, web, marketing, s3]
 
   postgres:
     image: postgres:17
@@ -140,6 +142,19 @@ services:
       # The console's own server calls the API inside the network; browsers use the public address.
       API_URL: http://api:3000/v1
     depends_on: [api]
+
+  marketing:
+    build:
+      context: ../marketing
+      args:
+        SITE_URL: https://${SITE_HOST:?}
+        CONSOLE_URL: https://${CONSOLE_HOST:?}
+        APP_STORE_URL: ${APP_STORE_URL:-}
+        GOOGLE_PLAY_URL: ${GOOGLE_PLAY_URL:-}
+        # The Android test app, until Google Play: /download/visitorpro.apk once the file is in ./downloads.
+        ANDROID_APK_URL: ${ANDROID_APK_URL:-}
+    image: visitorpro-marketing
+    restart: unless-stopped
 
   # A compressed dump every night at 02:30 server time, the last 14 kept in the backups volume.
   # Copy them off the server too (README "Backups"): a dump on the same disk is not a backup.
