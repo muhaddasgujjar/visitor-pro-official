@@ -30,7 +30,18 @@ export function TrafficChart({
   const max = Math.max(0, ...bars.map((b) => b.count));
   const peak = max > 0 ? bars.findIndex((b) => b.count === max) : -1;
 
-  if (max === 0) return <p className="py-10 text-center text-sm font-semibold text-muted">{empty}</p>;
+  if (max === 0) {
+    return (
+      <div className="relative flex h-[150px] items-center justify-center">
+        <div className="absolute inset-0 flex items-end gap-2 border-b border-border" aria-hidden>
+          {[22, 38, 64, 82, 58, 70, 44, 28].map((height, i) => (
+            <span key={i} className="flex-1 rounded-t-[6px] bg-surface-tint" style={{ height: `${height}%` }} />
+          ))}
+        </div>
+        <p className="relative rounded-chip border border-border bg-surface px-4 py-2 text-sm font-semibold text-muted shadow-raised">{empty}</p>
+      </div>
+    );
+  }
 
   return (
     <figure className="m-0">
@@ -56,7 +67,7 @@ export function TrafficChart({
                 style={{ height: Math.max(h, 12) }}
               >
                 <span
-                  className="mt-auto block w-full max-w-6 rounded-t-[4px] bg-primary transition-opacity group-hover:opacity-85"
+                  className="mt-auto block w-full max-w-6 rounded-t-[6px] bg-primary transition-colors group-hover:bg-primary-dark"
                   style={{ height: h }}
                 />
               </button>

@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: t('visitors.title') };
 
 export default function VisitorsPage() {
   return (
-    <Shell title={t('visitors.title')}>
+    <Shell title={t('visitors.title')} quickActions>
       <Visitors />
     </Shell>
   );

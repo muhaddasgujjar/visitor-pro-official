@@ -1,9 +1,43 @@
 @import 'tailwindcss';
 @import '../theme/tokens.css';
 
-/* next/font gives Plus Jakarta Sans a generated family name; point the token's font at it. */
+/*
+ * The console's own finish on top of the shared tokens: the marketing site's typeface, lighter
+ * weights, tighter corners and soft layered shadows. Brand and status colors stay the tokens'.
+ */
+@theme {
+  --font-weight-semibold: 500;
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 700;
+  --radius-button: 12px;
+  --radius-control: 12px;
+  --radius-panel: 20px;
+  --color-bg: #f4f6fb;
+  --color-row: #f8faff;
+  --color-navy: #0b1430;
+  --shadow-panel: 0 1px 2px rgb(15 27 61 / 0.04), 0 12px 32px -18px rgb(15 27 61 / 0.16);
+  --shadow-raised: 0 1px 2px rgb(15 27 61 / 0.06), 0 6px 14px -8px rgb(15 27 61 / 0.18);
+  --shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 2px rgb(15 27 61 / 0.18), 0 10px 20px -10px rgb(36 86 232 / 0.65);
+  /* Not `both`: a transform kept after the end would trap the fixed drawer inside the page. */
+  --animate-rise: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-panel-in: panel-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes panel-in {
+    from {
+      transform: translateX(32px);
+      opacity: 0;
+    }
+  }
+}
+
+/* next/font gives the typeface a generated family name. */
 @theme inline {
-  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-sans: var(--font-inter-tight), system-ui, sans-serif;
 }
 
 @layer base {
@@ -12,6 +46,21 @@
   }
   body {
     @apply bg-bg font-sans text-ink antialiased;
+  }
+  h1,
+  h2 {
+    letter-spacing: -0.02em;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  /* The browser's own arrow sits on the edge and differs everywhere: one arrow for every select. */
+  select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2355627F' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 36px !important;
   }
   :focus-visible {
     outline: 3px solid var(--color-primary);
@@ -24,5 +73,46 @@
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+/* Text inputs and selects; size and padding are set where they are used. */
+@utility control {
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  font-weight: var(--font-weight-semibold);
+  box-shadow: 0 1px 2px rgb(15 27 61 / 0.04);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+  &::placeholder {
+    color: var(--color-muted-light);
+  }
+  &:hover:not(:disabled) {
+    border-color: #b9c5e2;
+  }
+  &:focus {
+    outline: 2px solid transparent;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 4px rgb(36 86 232 / 0.16);
+  }
+  &[aria-invalid='true'] {
+    border-color: var(--color-danger);
+  }
+  &:disabled {
+    opacity: 0.6;
+  }
+}
+
+/* The dark brand surface: sidebar, sign-in panel, front desk bar. */
+@utility navy-surface {
+  background-color: var(--color-navy);
+  background-image:
+    radial-gradient(90% 60% at 0% 0%, rgb(36 86 232 / 0.34), transparent 70%), radial-gradient(70% 50% at 100% 100%, rgb(94 230 168 / 0.08), transparent 70%);
+  color: #fff;
+  & :focus-visible {
+    outline-color: #8fb0ff;
   }
 }

@@ -1,7 +1,7 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
 
 const INPUT =
-  'min-h-touch w-full rounded-[14px] border border-border-strong bg-surface px-4 text-[15px] font-semibold text-ink outline-none placeholder:text-muted-light focus:border-primary aria-[invalid=true]:border-danger';
+  'control min-h-touch w-full px-3.5 text-[15px]';
 
 type Extra = { label: string; hint?: string; error?: string | null };
 

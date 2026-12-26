@@ -74,7 +74,7 @@ function Organization() {
 
   return (
     <Card className="p-6">
-      <h2 className="text-lg font-extrabold">{t('settings.org.title')}</h2>
+      <h2 className="text-[17px] font-extrabold">{t('settings.org.title')}</h2>
       <p className="mb-5 text-sm font-semibold text-muted">{t('settings.org.subtitle', { code: org.code })}</p>
       <form onSubmit={onSubmit} noValidate>
         <Field label={t('settings.org.name')} value={name} maxLength={120} error={nameError} onChange={(e) => (setName(e.target.value), setDone(false))} />
@@ -148,7 +148,7 @@ function Policies({ saved }: { saved: Settings }) {
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
       <Card className="p-6">
-        <h2 className="text-lg font-extrabold">{t('settings.policies.title')}</h2>
+        <h2 className="text-[17px] font-extrabold">{t('settings.policies.title')}</h2>
         <p className="mb-4 text-sm font-semibold text-muted">{t('settings.policies.subtitle')}</p>
         <ul className="flex flex-col">
           {SWITCHES.map((k: SwitchKey) => (
@@ -164,7 +164,7 @@ function Policies({ saved }: { saved: Settings }) {
       </Card>
 
       <Card className="p-6">
-        <h2 className="text-lg font-extrabold">{t('settings.data.title')}</h2>
+        <h2 className="text-[17px] font-extrabold">{t('settings.data.title')}</h2>
         <p className="mb-5 text-sm font-semibold text-muted">{t('settings.data.subtitle')}</p>
         <div className="grid gap-x-5 md:grid-cols-2">
           <SelectField
@@ -230,7 +230,7 @@ export function SettingsPage() {
   const org = useOrg();
   const settings = useQuery({ queryKey: [org, 'settings'], queryFn: () => api.settings.get(), enabled: !!org });
   return (
-    <div className="grid gap-5 xl:grid-cols-[400px_minmax(0,1fr)]">
+    <div className="grid items-start gap-5 xl:grid-cols-[400px_minmax(0,1fr)]">
       <div>
         <Organization key={org} />
       </div>

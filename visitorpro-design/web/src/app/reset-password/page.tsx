@@ -9,7 +9,7 @@ import { friendlyMessage } from '@/api/errors';
 import { AuthFrame } from '~/components/auth-frame';
 import { Field } from '~/components/field';
 import { useSessionApi } from '~/components/providers';
-import { Button, Loading } from '~/components/ui';
+import { Button, buttonClass, Loading } from '~/components/ui';
 import { t } from '~/i18n';
 
 const TOKEN = /^reset_[\w-]{16,200}$/;
@@ -26,7 +26,7 @@ function ResetForm() {
 
   if (!TOKEN.test(token)) {
     return (
-      <p role="alert" className="rounded-[14px] bg-danger-soft p-4 text-sm font-semibold text-danger">
+      <p role="alert" className="rounded-control bg-danger-soft p-4 text-sm font-semibold text-danger">
         {t('reset.missing')}
       </p>
     );
@@ -34,10 +34,10 @@ function ResetForm() {
   if (done) {
     return (
       <div>
-        <p role="status" className="mb-4 rounded-[14px] bg-success-soft p-4 text-sm font-semibold text-success">
+        <p role="status" className="mb-4 rounded-control bg-success-soft p-4 text-sm font-semibold text-success">
           {t('reset.done')}
         </p>
-        <Link href="/sign-in" className="block w-full rounded-[14px] bg-primary p-3 text-center font-bold text-white">
+        <Link href="/sign-in" className={buttonClass('primary', 'w-full')}>
           {t('forgot.back')}
         </Link>
       </div>
@@ -65,7 +65,7 @@ function ResetForm() {
       <Field label={t('reset.new')} name="new-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       <Field label={t('reset.confirm')} name="confirm-password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
       {error && (
-        <p role="alert" className="mb-4 rounded-[14px] bg-danger-soft p-3 text-sm font-semibold text-danger">
+        <p role="alert" className="mb-4 rounded-control bg-danger-soft p-3 text-sm font-semibold text-danger">
           {error}
         </p>
       )}

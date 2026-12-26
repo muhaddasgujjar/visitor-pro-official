@@ -14,7 +14,7 @@ import { dateTime } from '~/lib/format';
 import { checkPlaybook, draftOf, LIMITS, newScenario, sameDraft, type PlaybookDraft, type PlaybookProblem } from './playbook-rules';
 
 const INPUT =
-  'min-h-10 w-full rounded-[12px] border border-border-strong bg-surface px-3 text-sm font-semibold text-ink outline-none placeholder:text-muted-light focus:border-primary aria-[invalid=true]:border-danger';
+  'control min-h-10 w-full px-3 text-sm';
 
 function useOrg() {
   return useSession((s) => s.orgId) ?? '';
@@ -37,7 +37,7 @@ function Section({ title, hint, children, action }: { title: string; hint?: stri
     <Card className="p-5">
       <div className="mb-4 flex flex-wrap items-start gap-3">
         <div className="mr-auto">
-          <h2 className="text-lg font-extrabold">{title}</h2>
+          <h2 className="text-[17px] font-extrabold">{title}</h2>
           {hint && <p className="text-sm font-semibold text-muted">{hint}</p>}
         </div>
         {action}
@@ -49,7 +49,7 @@ function Section({ title, hint, children, action }: { title: string; hint?: stri
 
 function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" aria-label={label} onClick={onClick} className="flex h-10 w-10 flex-none items-center justify-center rounded-[12px] text-muted hover:bg-danger-soft hover:text-danger">
+    <button type="button" aria-label={label} onClick={onClick} className="flex h-10 w-10 flex-none items-center justify-center rounded-control text-muted hover:bg-danger-soft hover:text-danger">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
         <path d="M6 6l12 12M18 6 6 18" />
       </svg>
@@ -87,7 +87,7 @@ function LineList({ items, onChange, max, itemLabel, addLabel, placeholder }: { 
 function ScenarioCard({ s, index, count, onChange, onMove, onRemove }: { s: Scenario; index: number; count: number; onChange: (s: Scenario) => void; onMove: (by: -1 | 1) => void; onRemove: () => void }) {
   const name = s.name.trim() || t('playbook.scenario.untitled', { n: index + 1 });
   return (
-    <fieldset className="rounded-[18px] border border-border p-4">
+    <fieldset className="rounded-2xl border border-border p-4">
       <legend className="px-1 text-sm font-extrabold text-ink">{name}</legend>
       <div className="grid gap-3 md:grid-cols-2">
         <label className="flex flex-col gap-1 text-xs font-bold text-muted">
@@ -104,7 +104,7 @@ function ScenarioCard({ s, index, count, onChange, onMove, onRemove }: { s: Scen
         <span className="text-sm font-semibold text-ink-soft">{t('playbook.scenario.equipmentHint')}</span>
       </div>
 
-      <p className="mb-2 mt-4 text-xs font-extrabold uppercase tracking-[.6px] text-muted">{t('playbook.scenario.fields')}</p>
+      <p className="mb-2 mt-4 text-[13px] font-bold text-muted">{t('playbook.scenario.fields')}</p>
       <div className="flex flex-col gap-2">
         {s.fields.map((f, i) => (
           <div key={i} className="flex items-center gap-2">
@@ -135,7 +135,7 @@ function ScenarioCard({ s, index, count, onChange, onMove, onRemove }: { s: Scen
         )}
       </div>
 
-      <p className="mb-2 mt-4 text-xs font-extrabold uppercase tracking-[.6px] text-muted">{t('playbook.scenario.checklist')}</p>
+      <p className="mb-2 mt-4 text-[13px] font-bold text-muted">{t('playbook.scenario.checklist')}</p>
       <LineList
         items={s.checklist}
         onChange={(checklist) => onChange({ ...s, checklist })}
@@ -151,7 +151,7 @@ function ScenarioCard({ s, index, count, onChange, onMove, onRemove }: { s: Scen
         <Button variant="ghost" className="min-h-10 px-3 text-sm" disabled={index === count - 1} onClick={() => onMove(1)} aria-label={t('playbook.scenario.down', { name })}>
           {t('playbook.down')}
         </Button>
-        <Button variant="ghost" className="ml-auto min-h-10 px-3 text-sm text-danger" disabled={count === 1} onClick={onRemove}>
+        <Button variant="ghost" className="ml-auto min-h-10 px-3 text-sm text-danger!" disabled={count === 1} onClick={onRemove}>
           {t('playbook.scenario.remove', { name })}
         </Button>
       </div>
@@ -217,7 +217,7 @@ function Editor({ data }: { data: OrgPlaybook }) {
     <div className="flex flex-col gap-5 pb-28">
       <Card className="flex flex-wrap items-center gap-4 p-5">
         <div className="mr-auto">
-          <p className="text-lg font-extrabold">{t('playbook.heading', { type: label })}</p>
+          <p className="text-[17px] font-extrabold">{t('playbook.heading', { type: label })}</p>
           <p className="text-sm font-semibold text-muted">{data.playbook.tagline}</p>
         </div>
         {data.customized ? (
@@ -229,7 +229,7 @@ function Editor({ data }: { data: OrgPlaybook }) {
           (confirmReset ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-bold text-ink">{t('playbook.resetConfirm', { type: label })}</span>
-              <Button variant="soft" className="min-h-10 px-3 text-sm text-danger" disabled={reset.isPending} onClick={onReset}>
+              <Button variant="soft" className="min-h-10 px-3 text-sm text-danger!" disabled={reset.isPending} onClick={onReset}>
                 {t('playbook.resetYes')}
               </Button>
               <Button variant="ghost" className="min-h-10 px-3 text-sm" onClick={() => setConfirmReset(false)}>
@@ -237,7 +237,7 @@ function Editor({ data }: { data: OrgPlaybook }) {
               </Button>
             </div>
           ) : (
-            <Button variant="ghost" className="text-danger" onClick={() => setConfirmReset(true)}>
+            <Button variant="ghost" className="text-danger!" onClick={() => setConfirmReset(true)}>
               {t('playbook.reset')}
             </Button>
           ))}
@@ -327,7 +327,7 @@ function Editor({ data }: { data: OrgPlaybook }) {
 
       <div
         className={cx(
-          'fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 px-6 py-3 backdrop-blur lg:left-[268px]',
+          'fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 px-6 py-3 backdrop-blur lg:left-[264px]',
           !dirty && problems.length === 0 && !done && !save.isError && 'hidden',
         )}
       >

@@ -1,5 +1,6 @@
 import { ShieldIcon } from '~/components/ShieldIcon';
 import { ThemeToggle } from '~/components/ThemeToggle';
+import { site } from '~/lib/site';
 
 export function Header() {
   return (
@@ -19,6 +20,7 @@ export function Header() {
       </nav>
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
         <ThemeToggle />
+        <a className="vp-link vp-signin" href={site.consoleUrl}>Console sign in</a>
         <a className="vp-btn vp-dark vp-nav-cta" href="#start" style={{ minHeight: '44px', fontSize: '15px' }}>Get started</a>
       </div>
     </header>

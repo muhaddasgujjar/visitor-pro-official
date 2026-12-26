@@ -123,7 +123,7 @@ export function Schedules() {
   return (
     <Card className="overflow-hidden">
       <div className="p-5 pb-3">
-        <h2 className="text-lg font-extrabold">{t('reports.schedule.title')}</h2>
+        <h2 className="text-[17px] font-extrabold">{t('reports.schedule.title')}</h2>
         <p className="text-sm font-semibold text-muted">{t('reports.schedule.subtitle')}</p>
       </div>
       {schedules.isPending || members.isPending ? (

@@ -106,6 +106,9 @@ to itself and the API (HTTP and WebSocket). Framing is refused, and `Referrer-Po
 The theme comes from `../tokens/tokens.json`, the file the mobile app uses. After changing it, run
 `npm run tokens` to regenerate `src/theme/tokens.css`; a test fails while the two disagree.
 
+`src/app/globals.css` adds the console's own finish on top: the marketing site's typeface (Inter Tight), weights,
+corners, shadows, and the `control` and `navy-surface` utilities. Colors that carry meaning stay the tokens'.
+
 ## Layout
 
 - `src/app/` — routes: `sign-in`, `forgot-password`, `(console)` (signed-in pages), `api/session`.

@@ -1,4 +1,5 @@
 import { css } from '~/lib/css';
+import { site } from '~/lib/site';
 
 /** The page lifts off like a lid and the footer waits underneath. */
 export function Footer() {
@@ -10,6 +11,7 @@ export function Footer() {
             <div className="vp-foot-t">Visitor management for gates, front desks and loading bays.</div>
             <div className="vp-foot-btns">
               <a href="#start">Get started</a>
+              <a href={site.consoleUrl}>Console sign in</a>
             </div>
           </div>
           <nav className="vp-foot-cols" aria-label="Footer">

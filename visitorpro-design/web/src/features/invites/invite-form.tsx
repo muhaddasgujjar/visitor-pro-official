@@ -72,7 +72,7 @@ export function InviteForm() {
 
   return (
     <Card className="p-6">
-      <h2 className="text-lg font-extrabold">{t('invites.one.title')}</h2>
+      <h2 className="text-[17px] font-extrabold">{t('invites.one.title')}</h2>
       <p className="mb-5 text-sm font-semibold text-muted">{t('invites.one.subtitle')}</p>
       <form onSubmit={onSubmit} noValidate>
         <div className="grid gap-x-4 sm:grid-cols-2">
@@ -111,7 +111,7 @@ export function InviteForm() {
 function SentNote({ sent, asked }: { sent: InviteResponse; asked: InviteChannel }) {
   const channel = t(`invites.channel.${sent.deliveredVia}`);
   return (
-    <div role="status" className="mb-3 rounded-[14px] bg-success-soft px-4 py-3 text-sm font-semibold text-success">
+    <div role="status" className="mb-3 rounded-control bg-success-soft px-4 py-3 text-sm font-semibold text-success">
       {sent.share ? (
         <>
           <p>{t('invites.ready', { name: sent.visit.visitor.name, pass: sent.pass.number, channel })}</p>

@@ -16,7 +16,7 @@ function Traffic() {
   if (!traffic.allowed) return null;
   return (
     <Card className="p-5">
-      <h2 className="text-lg font-extrabold">{t('traffic.title')}</h2>
+      <h2 className="text-[17px] font-extrabold">{t('traffic.title')}</h2>
       <p className="mb-4 text-[13px] font-semibold text-muted">{t('traffic.subtitle')}</p>
       {traffic.isPending ? (
         <Loading />
@@ -38,12 +38,12 @@ function Today({ summary }: { summary: VisitSummary }) {
   ];
   return (
     <Card className="p-5">
-      <h2 className="mb-3 text-lg font-extrabold">{t('today.title')}</h2>
-      <dl className="divide-y divide-surface-tint">
+      <h2 className="mb-3 text-[17px] font-extrabold">{t('today.title')}</h2>
+      <dl className="grid grid-cols-2 gap-2.5">
         {rows.map(([label, n]) => (
-          <div key={label} className="flex items-center justify-between py-2.5 text-sm">
-            <dt className="font-semibold text-muted">{label}</dt>
-            <dd className="font-extrabold tabular-nums">{n}</dd>
+          <div key={label} className="flex flex-col-reverse justify-end gap-1 rounded-2xl border border-surface-tint bg-row p-3.5">
+            <dt className="text-[13px] font-semibold text-muted">{label}</dt>
+            <dd className="text-2xl font-bold leading-none tracking-tight tabular-nums">{n}</dd>
           </div>
         ))}
       </dl>
@@ -63,7 +63,7 @@ export function Overview() {
   return (
     <div className="flex flex-col gap-5">
       <StatCards summary={summary.data} expected={expected.data?.items} live={live} />
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <VisitorLog counts={counts.data} live={live} />
         <div className="flex flex-col gap-5">
           <Traffic />

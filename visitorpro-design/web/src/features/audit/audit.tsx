@@ -80,16 +80,16 @@ export function Audit() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('audit.search')}
               maxLength={100}
-              className="min-h-touch rounded-[14px] border border-border bg-surface px-3.5 text-[15px] font-semibold text-ink"
+              className="control min-h-touch px-3.5 text-[15px]"
             />
           </label>
           <label className="flex flex-col gap-1 text-xs font-bold text-muted">
             {t('visitors.from')}
-            <input type="date" value={fromDay} onChange={(e) => setFromDay(e.target.value)} className="min-h-touch rounded-[14px] border border-border bg-surface px-3 font-semibold text-ink" />
+            <input type="date" value={fromDay} onChange={(e) => setFromDay(e.target.value)} className="control min-h-touch px-3 text-sm" />
           </label>
           <label className="flex flex-col gap-1 text-xs font-bold text-muted">
             {t('visitors.to')}
-            <input type="date" value={toDay} onChange={(e) => setToDay(e.target.value)} className="min-h-touch rounded-[14px] border border-border bg-surface px-3 font-semibold text-ink" />
+            <input type="date" value={toDay} onChange={(e) => setToDay(e.target.value)} className="control min-h-touch px-3 text-sm" />
           </label>
           {(fromDay || toDay) && (
             <Button
@@ -130,7 +130,7 @@ export function Audit() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse text-left text-sm" aria-busy={page.isFetching}>
-              <thead className="bg-[#F7F9FE] text-xs font-extrabold uppercase tracking-[.6px] text-muted">
+              <thead className="border-y border-surface-tint bg-row text-[13px] font-semibold text-muted">
                 <tr>
                   <th scope="col" className="px-5 py-3">{t('audit.col.when')}</th>
                   <th scope="col" className="px-3 py-3">{t('audit.col.who')}</th>

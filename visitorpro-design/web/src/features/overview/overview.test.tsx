@@ -8,7 +8,7 @@ import { Overview } from './overview';
 
 beforeEach(() => resetMockApi());
 
-const card = (label: string) => screen.getByText(label, { selector: 'section > p:first-child' }).closest('section')!;
+const card = (label: string) => screen.getByText(label, { selector: 'section p' }).closest('section')!;
 
 it('shows today at a glance and the live visitor log from the API', async () => {
   const session = await signedIn('sara.qureshi');

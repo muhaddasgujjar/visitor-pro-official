@@ -1,22 +1,11 @@
 'use client';
 
-import type { ReactNode } from 'react';
-
 import type { Visit, VisitSummary } from '@/api/schema';
 
-import { Card, cx } from '~/components/ui';
+import { NavGlyph } from '~/components/nav-glyph';
+import { Stat } from '~/components/stat';
 import { t } from '~/i18n';
 import { time } from '~/lib/format';
-
-function Stat({ label, value, note, tone = 'plain' }: { label: string; value: number; note: ReactNode; tone?: 'plain' | 'alert' }) {
-  return (
-    <Card className="flex flex-col gap-2 p-5">
-      <p className="text-sm font-bold text-muted">{label}</p>
-      <p className={cx('text-[34px] font-extrabold leading-none', tone === 'alert' && value > 0 ? 'text-danger' : 'text-ink')}>{value}</p>
-      <p className="text-[13px] font-semibold text-muted">{note}</p>
-    </Card>
-  );
-}
 
 /** The next expected arrival from now on, if any. */
 export function nextExpected(visits: Visit[] | undefined, now: Date): Visit | null {
@@ -31,13 +20,16 @@ export function StatCards({ summary, expected, live }: { summary: VisitSummary; 
   const pastDue = (expected ?? []).filter((v) => v.status === 'expected' && v.expectedAt && new Date(v.expectedAt) < now).length;
   const attention = summary.overstay + summary.pendingRequests + summary.openAlerts;
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       <Stat
         label={t('overview.onSite')}
         value={summary.onSite}
+        tone="feature"
+        icon={<NavGlyph icon="people" />}
+        share={summary.capacity ? summary.onSite / summary.capacity : undefined}
         note={
           <span className="inline-flex items-center gap-1.5">
-            {live && <span className="h-2 w-2 animate-pulse rounded-full bg-success-accent" aria-hidden />}
+            {live && <span className="h-2 w-2 animate-pulse rounded-full bg-success-bright" aria-hidden />}
             {summary.capacity ? t('overview.capacity', { n: summary.capacity }) : live ? t('overview.live') : t('log.polling')}
           </span>
         }
@@ -45,11 +37,13 @@ export function StatCards({ summary, expected, live }: { summary: VisitSummary; 
       <Stat
         label={t('overview.leftToday')}
         value={summary.leftToday}
+        icon={<NavGlyph icon="log" />}
         note={summary.avgVisitMinutes === null ? t('overview.noCheckouts') : t('overview.avgVisit', { n: Math.round(summary.avgVisitMinutes) })}
       />
       <Stat
         label={t('overview.expected')}
         value={summary.expected}
+        icon={<NavGlyph icon="calendar" />}
         note={
           next
             ? t('overview.next', { name: next.visitor.name, time: time(next.expectedAt) })
@@ -61,7 +55,8 @@ export function StatCards({ summary, expected, live }: { summary: VisitSummary; 
       <Stat
         label={t('overview.attention')}
         value={attention}
-        tone="alert"
+        tone={attention > 0 ? 'alert' : 'plain'}
+        icon={<NavGlyph icon="shield" />}
         note={
           attention === 0
             ? t('overview.allClear')

@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import type { Report, ReportRange, ReportTotals } from '@/api/schema';
 
+import { Stat } from '~/components/stat';
 import { Button, Card, ChipGroup, ErrorState, Loading } from '~/components/ui';
 import { t } from '~/i18n';
 
@@ -27,16 +28,6 @@ export function changeText(now: number, before: number, range: ReportRange): str
   if (now === before) return t('reports.same', { than });
   const n = now - before;
   return t(n > 0 ? 'reports.up' : 'reports.down', { n: Math.abs(n), than });
-}
-
-function Tile({ label, value, note }: { label: string; value: number; note: string }) {
-  return (
-    <Card className="flex flex-col gap-2 p-5">
-      <p className="text-sm font-bold text-muted">{label}</p>
-      <p className="text-[34px] font-extrabold leading-none text-ink tabular-nums">{value}</p>
-      <p className="text-[13px] font-semibold text-muted">{note}</p>
-    </Card>
-  );
 }
 
 function Download({ range }: { range: ReportRange }) {
@@ -92,13 +83,13 @@ export function Reports() {
         <ErrorState error={report.error} onRetry={() => void report.refetch()} />
       ) : r ? (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             {TILES.map((k) => (
-              <Tile key={k} label={t(`reports.tile.${k}`)} value={r.totals[k]} note={changeText(r.totals[k], r.previous[k], r.range)} />
+              <Stat key={k} label={t(`reports.tile.${k}`)} value={r.totals[k]} note={changeText(r.totals[k], r.previous[k], r.range)} />
             ))}
           </div>
           <Card className="p-6">
-            <h2 className="text-lg font-extrabold">{t('reports.chart.title')}</h2>
+            <h2 className="text-[17px] font-extrabold">{t('reports.chart.title')}</h2>
             <p className="mb-5 text-sm font-semibold text-muted">{t(`reports.chart.${r.range}`)}</p>
             <TrafficChart
               bars={r.traffic}

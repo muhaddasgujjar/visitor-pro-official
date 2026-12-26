@@ -35,10 +35,10 @@ export function VisitorLog({ counts, live }: { counts: VisitCounts | undefined; 
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-4 p-5">
         <div className="mr-auto">
-          <h2 className="text-lg font-extrabold">{t('log.title')}</h2>
+          <h2 className="text-[17px] font-extrabold">{t('log.title')}</h2>
           <p className="text-[13px] font-semibold text-muted">{live ? t('log.subtitle') : t('log.polling')}</p>
         </div>
-        <div role="tablist" aria-label={t('log.title')} className="flex gap-1 rounded-[14px] bg-surface-tint p-1">
+        <div role="tablist" aria-label={t('log.title')} className="flex gap-1 rounded-control bg-surface-tint p-1">
           {TABS.map((k, i) => (
             <button
               key={k}
@@ -52,7 +52,7 @@ export function VisitorLog({ counts, live }: { counts: VisitCounts | undefined; 
               tabIndex={tab === k ? 0 : -1}
               onClick={() => setTab(k)}
               onKeyDown={(e) => onKey(e, i)}
-              className={cx('min-h-10 rounded-[11px] px-3.5 text-sm font-bold', tab === k ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}
+              className={cx('min-h-10 rounded-[9px] px-3.5 text-sm font-bold', tab === k ? 'bg-surface text-ink shadow-raised' : 'text-muted hover:text-ink')}
             >
               {t(`log.tab.${k}`)}
               {counts && <span className="ml-1.5 text-muted">{counts[k]}</span>}
@@ -70,7 +70,7 @@ export function VisitorLog({ counts, live }: { counts: VisitCounts | undefined; 
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] border-collapse text-left text-sm">
-              <thead className="bg-[#F7F9FE] text-xs font-extrabold uppercase tracking-[.6px] text-muted">
+              <thead className="border-y border-surface-tint bg-row text-[13px] font-semibold text-muted">
                 <tr>
                   <th scope="col" className="px-5 py-3">{t('log.col.visitor')}</th>
                   <th scope="col" className="px-3 py-3">{t('log.col.host')}</th>
@@ -81,7 +81,7 @@ export function VisitorLog({ counts, live }: { counts: VisitCounts | undefined; 
               </thead>
               <tbody>
                 {items.map((v) => (
-                  <tr key={v.id} className="border-t border-surface-tint font-semibold hover:bg-[#F7F9FE]">
+                  <tr key={v.id} className="border-t border-surface-tint font-semibold transition-colors hover:bg-row">
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-3">
                         <Avatar name={v.visitor.name} />

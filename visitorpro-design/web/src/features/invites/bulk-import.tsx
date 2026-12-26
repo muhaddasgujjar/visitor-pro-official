@@ -90,7 +90,7 @@ export function BulkImport() {
 
   return (
     <Card className="p-6">
-      <h2 className="text-lg font-extrabold">{t('bulk.title')}</h2>
+      <h2 className="text-[17px] font-extrabold">{t('bulk.title')}</h2>
       <p className="mb-4 text-sm font-semibold text-muted">{t('bulk.subtitle', { n: BULK_MAX })}</p>
       <div className="flex flex-wrap gap-3">
         <Button variant="soft" onClick={() => fileRef.current?.click()} disabled={running || hosts.isPending}>
@@ -126,9 +126,9 @@ export function BulkImport() {
                 ? t('bulk.done', { ok: sentCount, failed })
                 : t('bulk.summary', { ok: ready.length, bad })}
           </p>
-          <div className="max-h-[420px] overflow-auto rounded-[14px] border border-border">
+          <div className="max-h-[420px] overflow-auto rounded-control border border-border">
             <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-              <thead className="sticky top-0 bg-[#F7F9FE] text-xs font-extrabold uppercase tracking-[.6px] text-muted">
+              <thead className="sticky top-0 border-y border-surface-tint bg-row text-[13px] font-semibold text-muted">
                 <tr>
                   <th scope="col" className="px-3 py-2.5">{t('bulk.col.row')}</th>
                   <th scope="col" className="px-3 py-2.5">{t('bulk.col.visitor')}</th>

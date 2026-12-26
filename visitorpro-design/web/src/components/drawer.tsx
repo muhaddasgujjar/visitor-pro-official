@@ -36,15 +36,15 @@ export function Drawer({ title, onClose, children }: { title: string; onClose: (
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end">
-      <div className="absolute inset-0 bg-ink/30" aria-hidden onClick={onClose} />
+      <div className="absolute inset-0 bg-navy/40 backdrop-blur-[3px]" aria-hidden onClick={onClose} />
       <aside
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex h-full w-full max-w-[460px] flex-col overflow-y-auto bg-surface p-6 shadow-2xl"
+        className="relative flex h-full w-full max-w-[480px] animate-panel-in flex-col overflow-y-auto bg-surface p-7 shadow-2xl sm:rounded-l-[24px]"
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 id={titleId} className="text-lg font-extrabold">
+          <h2 id={titleId} className="text-[17px] font-extrabold">
             {title}
           </h2>
           <Button ref={closeRef} variant="ghost" onClick={onClose}>

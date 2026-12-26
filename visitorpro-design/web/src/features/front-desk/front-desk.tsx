@@ -11,7 +11,7 @@ import { Logo } from '~/components/logo';
 import { OfflineBanner } from '~/components/offline-banner';
 import { useLiveConnected, usePollInterval, useSession, useSessionApi } from '~/components/providers';
 import { Allowed } from '~/components/shell';
-import { Avatar, Button, Card, cx, Empty, ErrorState, Loading, Switch, Tag } from '~/components/ui';
+import { Avatar, Button, buttonClass, Card, cx, Empty, ErrorState, Loading, Switch, Tag } from '~/components/ui';
 import { t } from '~/i18n';
 import { longDate, time } from '~/lib/format';
 
@@ -23,7 +23,7 @@ export const IDLE_MS = 120_000;
 const PRIVACY_KEY = 'vp.frontDesk.hideSurnames';
 
 const BIG_INPUT =
-  'min-h-14 w-full rounded-[16px] border border-border-strong bg-surface px-5 text-lg font-semibold text-ink outline-none placeholder:text-muted-light focus:border-primary';
+  'control min-h-14 w-full px-5 text-lg';
 
 function useOrg() {
   return useSession((s) => s.orgId) ?? '';
@@ -117,7 +117,7 @@ function VisitRow({ v, kind, hide, actions }: { v: Visit; kind: 'arriving' | 'on
     <li className="flex items-center gap-4 border-t border-surface-tint px-5 py-4 first:border-t-0">
       <Avatar name={v.visitor.name} size={48} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-lg font-extrabold text-ink">{shown}</p>
+        <p className="truncate text-[17px] font-extrabold text-ink">{shown}</p>
         <p className="truncate text-sm font-semibold text-muted">
           {[v.visitor.company, v.hostName && t('desk.meeting', { host: v.hostName })].filter(Boolean).join(' · ')}
         </p>
@@ -128,7 +128,7 @@ function VisitRow({ v, kind, hide, actions }: { v: Visit; kind: 'arriving' | 'on
       </div>
       <Button
         variant={kind === 'arriving' ? 'primary' : 'soft'}
-        className="min-h-14 flex-none px-6 text-base"
+        className="min-h-14! flex-none px-6 text-base"
         disabled={busy}
         aria-label={`${label}: ${shown}`}
         onClick={() => actions.mutate({ visit: v, action, shown })}
@@ -217,7 +217,7 @@ function CodeLookup({ code, setCode, result, setResult, hide, actions }: {
             className={cx(BIG_INPUT, 'font-mono tracking-wider')}
           />
         </label>
-        <Button type="submit" className="min-h-14 px-6 text-base" disabled={!code.trim() || lookup.isPending}>
+        <Button type="submit" className="min-h-14! px-6 text-base" disabled={!code.trim() || lookup.isPending}>
           {lookup.isPending ? t('desk.working') : t('desk.find')}
         </Button>
       </form>
@@ -225,16 +225,16 @@ function CodeLookup({ code, setCode, result, setResult, hide, actions }: {
         {lookup.isError && <p className="mt-3 text-base font-bold text-danger">{friendlyMessage(lookup.error)}</p>}
         {result && problem && <p className="mt-3 text-base font-bold text-danger">{t(problem, { name: v ? displayName(v.visitor.name, hide) : '' })}</p>}
         {result && !problem && v && (
-          <div role="group" aria-label={t('desk.found')} className="mt-4 flex flex-wrap items-center gap-4 rounded-[18px] bg-primary-soft p-4">
+          <div role="group" aria-label={t('desk.found')} className="mt-4 flex flex-wrap items-center gap-4 rounded-2xl bg-primary-soft p-4">
             <Avatar name={v.visitor.name} size={48} />
             <div className="mr-auto min-w-0">
-              <p className="text-lg font-extrabold text-ink">{displayName(v.visitor.name, hide)}</p>
+              <p className="text-[17px] font-extrabold text-ink">{displayName(v.visitor.name, hide)}</p>
               <p className="text-sm font-semibold text-muted">
                 {[v.visitor.company, v.hostName && t('desk.meeting', { host: v.hostName }), result.pass?.number].filter(Boolean).join(' · ')}
               </p>
             </div>
             <Button
-              className="min-h-14 px-6 text-base"
+              className="min-h-14! px-6 text-base"
               disabled={actions.isPending}
               onClick={() => {
                 actions.mutate({ visit: v, action: result.action!, shown: displayName(v.visitor.name, hide) });
@@ -306,23 +306,23 @@ function Desk() {
   const site = active?.sites.find((s) => s.id === active.siteId)?.name;
   const s = summary.data;
   return (
-    <div className="flex h-screen flex-col gap-5 overflow-hidden bg-bg p-5 lg:p-7">
-      <header className="flex flex-wrap items-center gap-5">
+    <div className="flex min-h-screen flex-col gap-4 bg-bg p-4 lg:h-screen lg:gap-5 lg:overflow-hidden lg:p-6">
+      <header className="navy-surface flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[24px] px-6 py-5">
         <Logo size={44} />
         <div className="mr-auto min-w-0">
-          <h1 className="truncate text-2xl font-extrabold">{t('desk.title', { org: active?.name ?? '' })}</h1>
-          <p className="text-sm font-semibold text-muted">
+          <h1 className="text-[22px] font-extrabold leading-tight sm:truncate sm:text-[26px]">{t('desk.title', { org: active?.name ?? '' })}</h1>
+          <p className="text-sm font-semibold text-white/75">
             {[site, live ? t('desk.live') : t('desk.polling')].filter(Boolean).join(' · ')}
           </p>
         </div>
         {s && (
-          <p className="text-lg font-extrabold text-ink" aria-live="polite">
+          <p className="rounded-chip border border-white/15 bg-white/8 px-4 py-2 text-base font-bold" aria-live="polite">
             {s.capacity ? t('desk.onSiteOf', { n: s.onSite, cap: s.capacity }) : t('desk.onSite', { n: s.onSite })}
           </p>
         )}
-        <div className="text-right">
-          <p className="text-3xl font-extrabold tabular-nums leading-none text-ink">{time(now.toISOString())}</p>
-          <p className="text-sm font-semibold text-muted">{longDate(now)}</p>
+        <div className="sm:text-right">
+          <p className="text-[34px] font-bold tabular-nums leading-none tracking-[-0.03em]">{time(now.toISOString())}</p>
+          <p className="mt-1 text-sm font-semibold text-white/75">{longDate(now)}</p>
         </div>
       </header>
       <OfflineBanner />
@@ -342,11 +342,11 @@ function Desk() {
             <button
               type="button"
               onClick={() => void document.documentElement.requestFullscreen?.().catch(() => undefined)}
-              className="min-h-touch text-sm font-bold text-primary hover:underline"
+              className={buttonClass('ghost', 'px-3 text-sm')}
             >
               {t('desk.fullScreen')}
             </button>
-            <Link href="/" className="ml-auto flex min-h-touch items-center text-sm font-bold text-primary hover:underline">
+            <Link href="/" className={buttonClass('ghost', 'ml-auto px-3 text-sm')}>
               {t('desk.exit')}
             </Link>
           </div>
@@ -354,7 +354,7 @@ function Desk() {
       </div>
 
       {done && (
-        <p role="status" className={cx('rounded-[16px] px-5 py-3 text-lg font-extrabold', done.tone === 'success' ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger')}>
+        <p role="status" className={cx('rounded-2xl px-5 py-3 text-[17px] font-extrabold', done.tone === 'success' ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger')}>
           {done.text}
         </p>
       )}

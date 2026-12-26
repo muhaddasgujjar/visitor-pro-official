@@ -69,7 +69,7 @@ function AddEntry() {
 
   return (
     <Card className="p-6">
-      <h2 className="text-lg font-extrabold">{t('watchlist.add.title')}</h2>
+      <h2 className="text-[17px] font-extrabold">{t('watchlist.add.title')}</h2>
       <p className="mb-5 text-sm font-semibold text-muted">{t('watchlist.add.subtitle')}</p>
       <form onSubmit={onSubmit} noValidate>
         <Field label={t('watchlist.name')} value={d.name} onChange={(e) => set('name')(e.target.value)} error={errorFor('name')} maxLength={120} autoComplete="off" />
@@ -92,7 +92,7 @@ function AddEntry() {
         <Field label={t('watchlist.note')} value={d.note} onChange={(e) => set('note')(e.target.value)} error={errorFor('note')} hint={t('watchlist.noteHint')} maxLength={500} />
         {add.isError && <ErrorState error={add.error} className="mb-3 p-2" />}
         {done && (
-          <p role="status" className="mb-3 rounded-[14px] bg-success-soft px-4 py-3 text-sm font-semibold text-success">
+          <p role="status" className="mb-3 rounded-control bg-success-soft px-4 py-3 text-sm font-semibold text-success">
             {t('watchlist.added')}
           </p>
         )}
@@ -124,7 +124,7 @@ function EntryRow({ w }: { w: WatchlistEntry }) {
         {confirming ? (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-ink">{t('watchlist.removeConfirm', { who })}</span>
-            <Button variant="soft" className="min-h-10 px-3 text-sm text-danger" disabled={remove.isPending} onClick={() => remove.mutate(w.id)}>
+            <Button variant="soft" className="min-h-10 px-3 text-sm text-danger!" disabled={remove.isPending} onClick={() => remove.mutate(w.id)}>
               {t('watchlist.removeYes')}
             </Button>
             <Button variant="ghost" className="min-h-10 px-3 text-sm" onClick={() => setConfirming(false)}>
@@ -132,7 +132,7 @@ function EntryRow({ w }: { w: WatchlistEntry }) {
             </Button>
           </div>
         ) : (
-          <Button variant="ghost" className="min-h-10 px-3 text-sm text-danger" onClick={() => setConfirming(true)}>
+          <Button variant="ghost" className="min-h-10 px-3 text-sm text-danger!" onClick={() => setConfirming(true)}>
             {t('watchlist.remove')}
           </Button>
         )}
@@ -147,7 +147,7 @@ function Entries() {
   const items = list.data?.items ?? [];
   return (
     <Card className="overflow-hidden">
-      <h2 className="p-5 pb-3 text-lg font-extrabold">{t('watchlist.list')}</h2>
+      <h2 className="p-5 pb-3 text-[17px] font-extrabold">{t('watchlist.list')}</h2>
       {list.isPending ? (
         <Loading />
       ) : list.isError && !list.data ? (
@@ -157,7 +157,7 @@ function Entries() {
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-            <thead className="bg-[#F7F9FE] text-xs font-extrabold uppercase tracking-[.6px] text-muted">
+            <thead className="border-y border-surface-tint bg-row text-[13px] font-semibold text-muted">
               <tr>
                 <th scope="col" className="px-5 py-3">{t('watchlist.col.who')}</th>
                 <th scope="col" className="px-3 py-3">{t('watchlist.col.reason')}</th>
@@ -181,7 +181,7 @@ function Entries() {
 
 export function Watchlist() {
   return (
-    <div className="grid gap-5 xl:grid-cols-[400px_minmax(0,1fr)]">
+    <div className="grid items-start gap-5 xl:grid-cols-[400px_minmax(0,1fr)]">
       <AddEntry />
       <Entries />
     </div>

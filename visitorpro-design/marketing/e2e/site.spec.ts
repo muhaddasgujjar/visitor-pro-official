@@ -22,11 +22,18 @@ test('loads without errors, and every link on the page leads somewhere', async (
   const broken = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLAnchorElement>('a')].filter((a) => {
       const href = a.getAttribute('href') ?? '';
-      return href.startsWith('#') ? !document.getElementById(href.slice(1)) : !href.startsWith('https://');
+      return href.startsWith('#') ? !document.getElementById(href.slice(1)) : !/^https:\/\/|^http:\/\/localhost:/.test(href);
     }).map((a) => a.outerHTML),
   );
   expect(broken).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test('the web console can be reached from the header and the footer', async ({ page }) => {
+  await page.goto('/');
+  for (const part of ['header', 'footer']) {
+    await expect(page.locator(part).getByRole('link', { name: 'Console sign in' })).toHaveAttribute('href', /^https?:/);
+  }
 });
 
 test('unpublished apps are announced, not linked', async ({ page }) => {
@@ -97,6 +104,11 @@ for (const width of [320, 390, 768, 1024, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    // A word taller than its letters has broken over two lines.
+    const broken = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('#start h2 .vp-wv')].filter((word) => new Set([...word.children].map((l) => (l as HTMLElement).offsetTop)).size > 1).map((word) => word.textContent),
+    );
+    expect(broken).toEqual([]);
   });
 }
 

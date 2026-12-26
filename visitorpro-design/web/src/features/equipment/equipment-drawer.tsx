@@ -46,7 +46,7 @@ function PassDetails({ p }: { p: EquipmentPass }) {
     <>
       <div className="mb-4 flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-lg font-extrabold tabular-nums">{p.number}</p>
+          <p className="text-[17px] font-extrabold tabular-nums">{p.number}</p>
           <p className="truncate text-sm font-semibold text-muted">
             {p.plate} · {p.vehicleType} · {t(`equipment.direction.${p.direction}`)}
           </p>
@@ -88,7 +88,7 @@ function PassDetails({ p }: { p: EquipmentPass }) {
         </div>
       )}
 
-      <h3 className="mt-6 mb-2 text-sm font-extrabold uppercase tracking-[.6px] text-muted">{t('equipment.items')}</h3>
+      <h3 className="mt-6 mb-2 text-[13px] font-bold text-muted">{t('equipment.items')}</h3>
       <table className="w-full text-left text-sm">
         <thead className="text-xs font-bold text-muted">
           <tr>
@@ -111,7 +111,7 @@ function PassDetails({ p }: { p: EquipmentPass }) {
         </tbody>
       </table>
 
-      <h3 className="mt-6 mb-2 text-sm font-extrabold uppercase tracking-[.6px] text-muted">{t('equipment.returns')}</h3>
+      <h3 className="mt-6 mb-2 text-[13px] font-bold text-muted">{t('equipment.returns')}</h3>
       {p.returns.length === 0 ? (
         <p className="text-sm font-semibold text-muted">{t('equipment.noReturns')}</p>
       ) : (
@@ -119,7 +119,7 @@ function PassDetails({ p }: { p: EquipmentPass }) {
           {p.returns.map((r, i) => {
             const failed = r.vehicleChecks.filter((ok) => !ok).length;
             return (
-              <li key={`${r.at}-${i}`} className="rounded-[14px] bg-surface-tint px-3.5 py-2.5 text-sm">
+              <li key={`${r.at}-${i}`} className="rounded-control border border-surface-tint bg-row px-3.5 py-2.5 text-sm">
                 <p className="font-bold text-ink">{t('equipment.returnBy', { time: dateTime(r.at), name: r.byName })}</p>
                 <p className={`text-xs font-semibold ${failed ? 'text-danger' : 'text-muted'}`}>
                   {failed ? t('equipment.checksFailed', { n: failed }) : t('equipment.checksOk')}
@@ -134,7 +134,7 @@ function PassDetails({ p }: { p: EquipmentPass }) {
       )}
 
       {reopened && (
-        <p role="status" className="mt-6 rounded-[14px] bg-success-soft px-4 py-3 text-sm font-semibold text-success">
+        <p role="status" className="mt-6 rounded-control bg-success-soft px-4 py-3 text-sm font-semibold text-success">
           {t('equipment.reopened')}
         </p>
       )}
@@ -168,7 +168,7 @@ function Reopen({ passId, onDone }: { passId: string; onDone: () => void }) {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="mt-6 flex flex-col gap-2 rounded-[18px] border border-border p-4">
+    <form onSubmit={onSubmit} noValidate className="mt-6 flex flex-col gap-2 rounded-2xl border border-border p-4">
       <label htmlFor="reopen-reason" className="text-sm font-bold text-ink-soft">
         {t('equipment.reopenReason')}
       </label>
@@ -183,7 +183,7 @@ function Reopen({ passId, onDone }: { passId: string; onDone: () => void }) {
           setReason(e.target.value);
           setMissing(false);
         }}
-        className="rounded-[14px] border border-border-strong px-3.5 py-2.5 text-[15px] font-semibold text-ink outline-none focus:border-primary aria-[invalid=true]:border-danger"
+        className="control px-3.5 py-2.5 text-[15px]"
       />
       <p id="reopen-hint" className={`text-xs font-semibold ${missing ? 'text-danger' : 'text-muted'}`}>
         {missing ? t('equipment.reopenNeedReason') : t('equipment.reopenHint')}

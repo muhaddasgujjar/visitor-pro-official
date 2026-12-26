@@ -20,7 +20,7 @@ export function ShareLink({ share, compact = false }: { share: ShareMessage; com
       className={
         compact
           ? 'font-bold text-primary underline underline-offset-2'
-          : 'mt-2 inline-flex h-10 items-center rounded-[12px] bg-primary px-4 text-sm font-bold text-white hover:bg-primary-dark'
+          : 'mt-2 inline-flex h-10 items-center rounded-control bg-primary px-4 text-sm font-bold text-white hover:bg-primary-dark'
       }
     >
       {label}

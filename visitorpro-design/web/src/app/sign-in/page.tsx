@@ -44,11 +44,11 @@ function SignInForm() {
   const notice = ended ? (ended === 'member_disabled' ? t('signIn.ended.member_disabled') : t('signIn.ended.other')) : null;
   return (
     <form onSubmit={submit} noValidate>
-      {notice && !error && <p className="mb-4 rounded-[14px] bg-warning-soft p-3 text-sm font-semibold text-warning">{notice}</p>}
+      {notice && !error && <p className="mb-4 rounded-control bg-warning-soft p-3 text-sm font-semibold text-warning">{notice}</p>}
       <Field label={t('signIn.username')} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} />
       <Field label={t('signIn.password')} name="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       {error && (
-        <p role="alert" className="mb-4 rounded-[14px] bg-danger-soft p-3 text-sm font-semibold text-danger">
+        <p role="alert" className="mb-4 rounded-control bg-danger-soft p-3 text-sm font-semibold text-danger">
           {error}
         </p>
       )}

@@ -37,7 +37,7 @@ export function VisitDrawer({ visitId, onClose }: { visitId: string; onClose: ()
             <div className="mb-4 flex items-center gap-3">
               <Avatar name={v.visitor.name} size={48} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-lg font-extrabold">{v.visitor.name}</p>
+                <p className="truncate text-[17px] font-extrabold">{v.visitor.name}</p>
                 {v.visitor.company && <p className="truncate text-sm font-semibold text-muted">{v.visitor.company}</p>}
               </div>
               <StatusChip status={v.status} />
@@ -83,10 +83,10 @@ export function VisitDrawer({ visitId, onClose }: { visitId: string; onClose: ()
                 {reveal.isError && <ErrorState error={reveal.error} className="p-2" />}
               </div>
             )}
-            <h3 className="mt-6 mb-2 text-sm font-extrabold uppercase tracking-[.6px] text-muted">{t('visit.timeline')}</h3>
+            <h3 className="mt-6 mb-2 text-[13px] font-bold text-muted">{t('visit.timeline')}</h3>
             <ol className="flex flex-col gap-2">
               {v.timeline.map((e, i) => (
-                <li key={`${e.type}-${e.at}-${i}`} className="rounded-[14px] bg-surface-tint px-3.5 py-2.5 text-sm">
+                <li key={`${e.type}-${e.at}-${i}`} className="rounded-control border border-surface-tint bg-row px-3.5 py-2.5 text-sm">
                   <p className="font-bold text-ink">{t(`visit.event.${e.type}`)}</p>
                   <p className="text-xs font-semibold text-muted">
                     {dateTime(e.at)}

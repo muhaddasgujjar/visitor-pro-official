@@ -35,7 +35,7 @@ export function Equipment() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('equipment.search')}
             maxLength={100}
-            className="min-h-touch rounded-[14px] border border-border bg-surface px-3.5 text-[15px] font-semibold text-ink"
+            className="control min-h-touch px-3.5 text-[15px]"
           />
         </label>
         <ChipGroup label={t('equipment.filters')} options={TABS} value={tab} onChange={setTab} labelFor={(f) => t(`equipment.tab.${f}`)} counts={counts.data} />
@@ -52,7 +52,7 @@ export function Equipment() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[920px] border-collapse text-left text-sm" aria-busy={page.isFetching}>
-              <thead className="bg-[#F7F9FE] text-xs font-extrabold uppercase tracking-[.6px] text-muted">
+              <thead className="border-y border-surface-tint bg-row text-[13px] font-semibold text-muted">
                 <tr>
                   <th scope="col" className="px-5 py-3">{t('equipment.col.pass')}</th>
                   <th scope="col" className="px-3 py-3">{t('equipment.col.driver')}</th>
@@ -65,7 +65,7 @@ export function Equipment() {
               </thead>
               <tbody>
                 {items.map((p) => (
-                  <tr key={p.id} className="cursor-pointer border-t border-surface-tint font-semibold hover:bg-[#F7F9FE]" onClick={() => setOpenId(p.id)}>
+                  <tr key={p.id} className="cursor-pointer border-t border-surface-tint font-semibold transition-colors hover:bg-row" onClick={() => setOpenId(p.id)}>
                     <td className="px-5 py-3">
                       <button
                         type="button"

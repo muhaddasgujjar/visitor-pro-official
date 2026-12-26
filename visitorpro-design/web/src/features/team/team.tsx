@@ -14,7 +14,7 @@ import { dateTime } from '~/lib/format';
 
 import { useAddMember, useDecideJoin, useJoinRequests, useLookup, useMembers, useRemoveMember, useUpdateMember } from './queries';
 
-const SMALL_SELECT = 'min-h-10 rounded-[12px] border border-border-strong bg-surface px-2.5 text-sm font-semibold text-ink disabled:opacity-60';
+const SMALL_SELECT = 'control min-h-10 px-3 text-sm';
 
 function useActiveOrg() {
   return useSession((s) => s.orgs.find((o) => o.id === s.orgId));
@@ -56,7 +56,7 @@ function AddMember() {
   const notFound = lookup.isError && isApiError(lookup.error) && lookup.error.code === 'not_found';
   return (
     <Card className="p-6">
-      <h2 className="text-lg font-extrabold">{t('team.add.title')}</h2>
+      <h2 className="text-[17px] font-extrabold">{t('team.add.title')}</h2>
       <p className="mb-5 text-sm font-semibold text-muted">{t('team.add.subtitle')}</p>
       <form onSubmit={onFind} noValidate className="flex flex-wrap items-end gap-3">
         <div className="min-w-[240px] flex-1 [&>div]:mb-0">
@@ -84,7 +84,7 @@ function AddMember() {
             {t('team.alreadyMember', { name: found.name })}
           </p>
         ) : (
-          <div className="mt-5 rounded-[18px] border border-border p-4">
+          <div className="mt-5 rounded-2xl border border-border p-4">
             <p role="status" className="mb-4 flex items-center gap-3 text-sm font-bold text-ink">
               <Avatar name={found.name} />
               {t('team.found', { name: found.name, username: found.username })}
@@ -113,7 +113,7 @@ function AddMember() {
           </div>
         ))}
       {added && (
-        <p role="status" className="mt-4 rounded-[14px] bg-success-soft px-4 py-3 text-sm font-semibold text-success">
+        <p role="status" className="mt-4 rounded-control bg-success-soft px-4 py-3 text-sm font-semibold text-success">
           {added}
         </p>
       )}
@@ -182,7 +182,7 @@ function MemberRow({ m, me }: { m: Member; me: boolean }) {
         ) : confirming ? (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-ink">{t('team.removeConfirm', { name: m.name })}</span>
-            <Button variant="soft" className="min-h-10 px-3 text-sm text-danger" disabled={busy} onClick={() => remove.mutate(m.userId, { onSettled: () => setConfirming(false) })}>
+            <Button variant="soft" className="min-h-10 px-3 text-sm text-danger!" disabled={busy} onClick={() => remove.mutate(m.userId, { onSettled: () => setConfirming(false) })}>
               {t('team.removeYes')}
             </Button>
             <Button variant="ghost" className="min-h-10 px-3 text-sm" onClick={() => setConfirming(false)}>
@@ -194,7 +194,7 @@ function MemberRow({ m, me }: { m: Member; me: boolean }) {
             <Button variant="ghost" className="min-h-10 px-3 text-sm" disabled={busy} onClick={() => update.mutate({ userId: m.userId, input: { active: !m.active } })}>
               {m.active ? t('team.disable') : t('team.enable')}
             </Button>
-            <Button variant="ghost" className="min-h-10 px-3 text-sm text-danger" disabled={busy} onClick={() => setConfirming(true)}>
+            <Button variant="ghost" className="min-h-10 px-3 text-sm text-danger!" disabled={busy} onClick={() => setConfirming(true)}>
               {t('team.remove')}
             </Button>
           </div>
@@ -211,7 +211,7 @@ function Members() {
   const items = members.data?.items ?? [];
   return (
     <Card className="overflow-hidden">
-      <h2 className="p-5 pb-3 text-lg font-extrabold">{t('team.members')}</h2>
+      <h2 className="p-5 pb-3 text-[17px] font-extrabold">{t('team.members')}</h2>
       {members.isPending ? (
         <Loading />
       ) : members.isError && !members.data ? (
@@ -221,7 +221,7 @@ function Members() {
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px] border-collapse text-left text-sm">
-            <thead className="bg-[#F7F9FE] text-xs font-extrabold uppercase tracking-[.6px] text-muted">
+            <thead className="border-y border-surface-tint bg-row text-[13px] font-semibold text-muted">
               <tr>
                 <th scope="col" className="px-5 py-3">{t('team.col.member')}</th>
                 <th scope="col" className="px-3 py-3">{t('team.col.role')}</th>
@@ -249,7 +249,7 @@ function JoinRequests() {
   const items = requests.data?.items ?? [];
   return (
     <Card className="overflow-hidden">
-      <h2 className="p-5 pb-3 text-lg font-extrabold">{t('team.requests')}</h2>
+      <h2 className="p-5 pb-3 text-[17px] font-extrabold">{t('team.requests')}</h2>
       {requests.isPending ? (
         <Loading />
       ) : requests.isError && !requests.data ? (
@@ -300,7 +300,7 @@ function JoinRequests() {
 
 export function Team() {
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_320px]">
       <div className="flex min-w-0 flex-col gap-5">
         <AddMember />
         <Members />

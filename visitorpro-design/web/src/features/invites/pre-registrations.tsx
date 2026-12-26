@@ -13,7 +13,7 @@ function Upcoming() {
   const items = [...(list.data?.items ?? [])].sort((a, b) => (a.expectedAt ?? '').localeCompare(b.expectedAt ?? ''));
   return (
     <Card className="overflow-hidden">
-      <h2 className="p-5 pb-3 text-lg font-extrabold">{t('invites.upcoming')}</h2>
+      <h2 className="p-5 pb-3 text-[17px] font-extrabold">{t('invites.upcoming')}</h2>
       {list.isPending ? (
         <Loading />
       ) : list.isError && !list.data ? (
@@ -45,7 +45,7 @@ function Upcoming() {
 
 export function PreRegistrations() {
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="flex min-w-0 flex-col gap-5">
         <InviteForm />
         <BulkImport />

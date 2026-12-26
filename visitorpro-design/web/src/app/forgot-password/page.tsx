@@ -43,7 +43,7 @@ function ForgotForm() {
 
   if (sent) {
     return (
-      <p role="status" className="rounded-[14px] bg-success-soft p-4 text-sm font-semibold text-success">
+      <p role="status" className="rounded-control bg-success-soft p-4 text-sm font-semibold text-success">
         {t('forgot.sent', { email: sent })}
       </p>
     );
@@ -52,7 +52,7 @@ function ForgotForm() {
     <form onSubmit={submit} noValidate>
       <Field label={t('forgot.email')} name="login" autoComplete="username" autoCapitalize="none" spellCheck={false} value={login} onChange={(e) => setLogin(e.target.value)} />
       {error && (
-        <p role="alert" className="mb-4 rounded-[14px] bg-danger-soft p-3 text-sm font-semibold text-danger">
+        <p role="alert" className="mb-4 rounded-control bg-danger-soft p-3 text-sm font-semibold text-danger">
           {error}
         </p>
       )}
