@@ -87,7 +87,7 @@ function LineList({ items, onChange, max, itemLabel, addLabel, placeholder }: { 
 function ScenarioCard({ s, index, count, onChange, onMove, onRemove }: { s: Scenario; index: number; count: number; onChange: (s: Scenario) => void; onMove: (by: -1 | 1) => void; onRemove: () => void }) {
   const name = s.name.trim() || t('playbook.scenario.untitled', { n: index + 1 });
   return (
-    <fieldset className="rounded-2xl border border-border p-4">
+    <fieldset className="min-w-0 rounded-2xl border border-border p-4">
       <legend className="px-1 text-sm font-extrabold text-ink">{name}</legend>
       <div className="grid gap-3 md:grid-cols-2">
         <label className="flex flex-col gap-1 text-xs font-bold text-muted">
