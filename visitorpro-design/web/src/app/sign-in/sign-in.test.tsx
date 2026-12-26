@@ -34,7 +34,7 @@ it('shows the reason when sign-in fails, then signs in and goes back where the p
   await user.type(screen.getByLabelText('Username'), 'sara.qureshi');
   await user.type(screen.getByLabelText('Password'), 'wrong');
   await user.click(screen.getByRole('button', { name: 'Sign in' }));
-  expect(await screen.findByRole('alert')).not.toHaveTextContent('Enter your username');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Wrong username or password.');
 
   await user.clear(screen.getByLabelText('Password'));
   await user.type(screen.getByLabelText('Password'), MOCK_PASSWORD);

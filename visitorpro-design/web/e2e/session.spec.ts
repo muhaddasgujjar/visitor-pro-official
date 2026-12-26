@@ -19,7 +19,7 @@ test('a wrong password is refused without saying which part was wrong', async ({
   await page.getByLabel('Username').fill(ADMIN);
   await page.getByLabel('Password', { exact: true }).fill('not-the-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByText('Wrong username or password.')).toBeVisible();
   await expect(page).toHaveURL(/\/sign-in/);
 });
 

@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
 
-import { friendlyMessage } from '@/api/errors';
+import { friendlyMessage, isApiError } from '@/api/errors';
 
 import { AuthFrame, CredentialGuide, type Credential } from '~/components/auth-frame';
 import { Field, PasswordField } from '~/components/field';
@@ -37,7 +37,8 @@ function SignInForm({ onActive }: { onActive: (field: Credential | null) => void
     try {
       await session.signIn(username.trim(), password);
     } catch (err) {
-      setError(friendlyMessage(err));
+      // Here "unauthorized" means the details were wrong, not that a session ended.
+      setError(isApiError(err) && err.code === 'unauthorized' ? t('signIn.wrong') : friendlyMessage(err));
       setBusy(false);
     }
   }

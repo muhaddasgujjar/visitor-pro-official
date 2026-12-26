@@ -43,6 +43,7 @@ export const en = {
   'signIn.submit': 'Sign in',
   'signIn.submitting': 'Signing in…',
   'signIn.forgot': 'Forgot password?',
+  'signIn.wrong': 'Wrong username or password.',
   'signIn.required': 'Enter your username and password.',
   'signIn.ended.member_disabled': 'Your access to that organization was turned off. Sign in again to continue.',
   'signIn.ended.other': 'Your session ended. Sign in again.',
