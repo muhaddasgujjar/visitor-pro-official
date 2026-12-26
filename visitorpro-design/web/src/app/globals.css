@@ -11,12 +11,16 @@
   --font-weight-extrabold: 700;
   --radius-button: 12px;
   --radius-control: 12px;
-  --radius-panel: 18px;
-  --color-bg: #f4f6fb;
-  --color-row: #f5f7fb;
+  --radius-panel: 20px;
+  /* The approved dashboard picture's blues, on near-white. */
+  --color-primary: #2563eb;
+  --color-primary-dark: #1b4fd1;
+  --color-rail: #2769f1;
+  --color-bg: #f7f8fb;
+  --color-row: #f8f9fc;
   --color-navy: #0b1430;
   /* Where a visitor is, in the ring and on the number cards (checked together for color blindness). */
-  --color-on-site: #2456e8;
+  --color-on-site: #2563eb;
   --color-expected: #d97706;
   --color-checked-out: #0e9f9a;
   --shadow-panel: 0 0 0 1px rgb(15 27 61 / 0.06), 0 1px 3px rgb(15 27 61 / 0.05);
@@ -116,11 +120,82 @@
 
 /* The lively brand surface: the sign-in panel. */
 @utility brand-surface {
-  background-color: #2456e8;
-  background-image: radial-gradient(120% 90% at 100% 0%, rgb(127 166 255 / 0.55), transparent 60%), linear-gradient(160deg, #2f62f0, #1b3fb8);
+  background-color: #1f5ae6;
+  background-image: radial-gradient(90% 80% at 100% 100%, rgb(96 150 255 / 0.4), transparent 60%), linear-gradient(150deg, #2769f1, #174abf);
   color: #fff;
   & :focus-visible {
     outline-color: #fff;
+  }
+}
+
+/* The number a chart points at: a small blue flag with a tail. */
+@utility chart-flag {
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  &::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -4px;
+    width: 9px;
+    height: 9px;
+    background: inherit;
+    border-radius: 2px;
+    transform: translateX(-50%) rotate(45deg);
+  }
+}
+
+/*
+ * The sidebar is cut out of the page: its right edge curves into the page at the top and the bottom,
+ * and the page you are on is a tab that flows into the page. Each curve is a small square painted
+ * outside a quarter circle.
+ */
+@utility rail-edge {
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    left: 100%;
+    width: 28px;
+    height: 28px;
+    pointer-events: none;
+  }
+  &::before {
+    top: 0;
+    background: radial-gradient(circle at 100% 100%, transparent 27.5px, var(--color-rail) 28px);
+  }
+  &::after {
+    bottom: 0;
+    background: radial-gradient(circle at 100% 0, transparent 27.5px, var(--color-rail) 28px);
+  }
+}
+@utility rail-tab {
+  position: relative;
+  background: var(--color-bg);
+  color: var(--color-primary);
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    width: 18px;
+    height: 18px;
+    pointer-events: none;
+  }
+  &::before {
+    bottom: 100%;
+    background: radial-gradient(circle at 0 0, transparent 17.5px, var(--color-bg) 18px);
+  }
+  &::after {
+    top: 100%;
+    background: radial-gradient(circle at 0 100%, transparent 17.5px, var(--color-bg) 18px);
   }
 }
 

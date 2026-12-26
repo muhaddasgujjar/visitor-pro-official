@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { Visit, VisitStatusFilter } from '@/api/schema';
 import { can } from '@/lib/permissions';
@@ -11,6 +11,7 @@ import { t } from '~/i18n';
 import { downloadText } from '~/lib/download';
 import { dateTime, dayStart } from '~/lib/format';
 import { useCursorPaging, useDebounced } from '~/lib/hooks';
+import { onVisitorSearch, waitingSearch } from '~/lib/visitor-search';
 
 import { useExportVisits, useFilterCounts, useVisitPage, type VisitFilters } from './queries';
 import { VisitDrawer } from './visit-drawer';
@@ -25,7 +26,8 @@ function when(v: Visit) {
 export function Visitors() {
   const role = useRole();
   const [status, setStatus] = useState<VisitStatusFilter>('all');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(waitingSearch);
+  useEffect(() => onVisitorSearch(setSearch), []);
   const [fromDay, setFromDay] = useState('');
   const [toDay, setToDay] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);

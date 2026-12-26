@@ -24,11 +24,11 @@ export function StatCards({ summary, expected, live }: { summary: VisitSummary; 
       <Stat
         label={t('overview.onSite')}
         value={summary.onSite}
-        tone="onSite"
+        tone="feature"
         icon={<NavGlyph icon="people" />}
         note={
           <span className="inline-flex items-center gap-1.5">
-            {live && <span className="h-2 w-2 animate-pulse rounded-full bg-success-accent" aria-hidden />}
+            {live && <span className="h-2 w-2 animate-pulse rounded-full bg-success-bright" aria-hidden />}
             {summary.capacity ? t('overview.capacity', { n: summary.capacity }) : live ? t('overview.live') : t('log.polling')}
           </span>
         }
@@ -36,7 +36,6 @@ export function StatCards({ summary, expected, live }: { summary: VisitSummary; 
       <Stat
         label={t('overview.expected')}
         value={summary.expected}
-        tone="expected"
         icon={<NavGlyph icon="calendar" />}
         note={
           next
@@ -49,7 +48,6 @@ export function StatCards({ summary, expected, live }: { summary: VisitSummary; 
       <Stat
         label={t('overview.leftToday')}
         value={summary.leftToday}
-        tone="left"
         icon={<NavGlyph icon="log" />}
         note={summary.avgVisitMinutes === null ? t('overview.noCheckouts') : t('overview.avgVisit', { n: Math.round(summary.avgVisitMinutes) })}
       />

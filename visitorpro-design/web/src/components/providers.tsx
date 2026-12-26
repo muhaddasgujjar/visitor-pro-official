@@ -54,6 +54,7 @@ function Live({ children }: { children: ReactNode }) {
       onStatus: setConnected,
       onEvent: (e) => {
         if (e.type === 'onsite.count') void qc.invalidateQueries({ queryKey: [orgId, 'visits'] });
+        if (e.type === 'alert.new') void qc.invalidateQueries({ queryKey: [orgId, 'alerts'] });
         if (e.type === 'onsite.count' || e.type === 'request.new' || e.type === 'alert.new') {
           void qc.invalidateQueries({ queryKey: [orgId, 'summary'] });
         }

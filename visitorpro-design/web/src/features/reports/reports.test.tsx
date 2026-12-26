@@ -5,7 +5,9 @@ import { vi } from 'vitest';
 import { resetMockApi, signedIn } from '~/test/harness';
 import { renderWith } from '~/test/render';
 
-import { changeText, periodText, Reports, uncharted } from './reports';
+import { changeText } from '~/lib/change';
+
+import { periodText, Reports, uncharted } from './reports';
 import { checkSchedule } from './schedules';
 
 beforeEach(() => resetMockApi());

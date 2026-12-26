@@ -7,6 +7,7 @@ import type { Report, ReportRange, ReportTotals } from '@/api/schema';
 import { Stat } from '~/components/stat';
 import { Button, Card, ChipGroup, ErrorState, Loading } from '~/components/ui';
 import { t } from '~/i18n';
+import { changeText } from '~/lib/change';
 
 import { TrafficChart } from '../overview/traffic-chart';
 import { useExportReport, useReport } from './queries';
@@ -20,14 +21,6 @@ export function periodText(r: Pick<Report, 'range' | 'from' | 'to'>): string {
   if (r.range === 'daily') return t('reports.period.daily');
   const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
   return `${day.format(new Date(r.from))} – ${day.format(new Date(Date.parse(r.to) - 1))}`;
-}
-
-/** The change on the period before, in words (never colour alone, and not judged good or bad). */
-export function changeText(now: number, before: number, range: ReportRange): string {
-  const than = t(`reports.than.${range}`);
-  if (now === before) return t('reports.same', { than });
-  const n = now - before;
-  return t(n > 0 ? 'reports.up' : 'reports.down', { n: Math.abs(n), than });
 }
 
 function Download({ range }: { range: ReportRange }) {
