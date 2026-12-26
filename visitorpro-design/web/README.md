@@ -8,7 +8,7 @@ It talks to the same API as the mobile app ([`../backend`](../backend)) through 
 map, the English strings and, in tests, the mock API). Only modules with no React Native or Expo code
 may be imported that way; ESLint enforces the list in `eslint.config.mjs`.
 
-What it does (milestones W1–W6):
+What it does:
 
 - **Dashboard (W1):** four stat cards, the live visitor log (on site, expected, left) and visitors by
   hour, live over the API's WebSocket with polling every 30 seconds as the fallback. Sign-in, forgot
@@ -26,6 +26,13 @@ What it does (milestones W1–W6):
   or visitor code. Because the screen can face the lobby it shows first names and an initial by
   default ("Hide surnames", remembered per display), never phone or ID numbers. It clears what the
   last person typed after two quiet minutes and keeps the display awake where the browser allows.
+- **Register walk-in:** `/register`, for a visitor who arrives without an invite. It follows the
+  organization's settings (ID number and photo, visitor photo, consent) and the mobile app's rules:
+  a warning about a possible duplicate, and a stop at a watchlist match that only a role with
+  `watchlist.override` may pass, with a note for the audit log. Photos come from the computer's camera
+  or a file, are redrawn as a JPEG under 300 KB (which drops the file's metadata) and go straight to
+  the file store. The visitor is checked in at once; the pass shows its QR code and can be sent by
+  WhatsApp or SMS. It needs a connection: only the mobile app registers visitors offline.
 
 ## Run it
 
@@ -34,7 +41,7 @@ What it does (milestones W1–W6):
 cd ../backend && docker compose up -d --build
 
 cd ../web
-cp .env.example .env.local        # NEXT_PUBLIC_API_URL=http://localhost:3000/v1
+cp .env.example .env.local        # the API and the file store, as the browser reaches them
 npm ci
 npm run dev                       # http://localhost:3001
 ```
@@ -61,13 +68,13 @@ CI runs the same steps (`.github/workflows/web-ci.yml`), installing only this fo
 ## End-to-end tests
 
 `e2e/` holds Playwright tests that drive the production build against the real stack: sign-in and
-sign-out, the guard hand-off, a pre-registered visitor checked in and out at the front desk, and an
-accessibility scan (axe, WCAG 2.2 AA; serious and critical problems fail) of every console page.
+sign-out, the guard hand-off, a pre-registered visitor checked in and out at the front desk, a walk-in
+registered with photos from Chrome's test camera, and an accessibility scan (axe, WCAG 2.2 AA; serious and critical problems fail) of every console page.
 
 ```sh
 cd ../backend && docker compose up -d --build     # the API with the development seed
 cd ../web
-NEXT_PUBLIC_API_URL=http://localhost:3000/v1 npm run build && npm start &
+npm run build && npm start &      # with .env.local from "Run it": photos need NEXT_PUBLIC_FILES_ORIGIN
 npm run e2e
 ```
 
@@ -98,7 +105,8 @@ visitors it needs through the API, with WhatsApp invites only: with `MAIL_TRANSP
 
 Every page is rendered on request with a fresh nonce in its `Content-Security-Policy`
 (`src/proxy.ts`, `src/lib/csp.ts`): scripts run only with that nonce, and the page may connect only
-to itself and the API (HTTP and WebSocket). Framing is refused, and `Referrer-Policy`,
+to itself, the API (HTTP and WebSocket) and the file store. The camera is allowed for this site only,
+for the walk-in form. Framing is refused, and `Referrer-Policy`,
 `X-Content-Type-Options` and `Permissions-Policy` are set in `next.config.ts`.
 
 ## Design tokens

@@ -18,6 +18,12 @@ const ICON_PATHS: Record<NavIcon, ReactNode> = {
       <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.2.7 3.5 2.6 3.5 5.7" />
     </>
   ),
+  personAdd: (
+    <>
+      <circle cx="10" cy="8" r="3.5" />
+      <path d="M3.5 20c0-3.6 2.9-6 6.5-6 1.3 0 2.5.3 3.5.9M18 14v6M15 17h6" />
+    </>
+  ),
   truck: (
     <>
       <path d="M2 6h11v10H2zM13 10h4l3 3v3h-7" />

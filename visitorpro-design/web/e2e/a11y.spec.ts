@@ -3,7 +3,10 @@ import { expect, test } from '@playwright/test';
 
 import { ADMIN, signIn } from './stack';
 
-const PAGES = ['/', '/visitors', '/pre-registrations', '/equipment', '/watchlist', '/team', '/reports', '/audit', '/front-desk', '/playbook', '/settings'];
+// Pages fade in: without this the scan can measure the contrast of half-faded text.
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+const PAGES = ['/', '/visitors', '/register', '/pre-registrations', '/equipment', '/watchlist', '/team', '/reports', '/audit', '/front-desk', '/playbook', '/settings'];
 
 async function violations(page: import('@playwright/test').Page) {
   const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();

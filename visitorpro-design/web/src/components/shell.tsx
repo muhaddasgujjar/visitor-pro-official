@@ -157,17 +157,23 @@ function QuickActions() {
   const role = useRole();
   if (!role) return null;
   return (
-    <div className="flex w-full gap-2.5 sm:w-auto">
+    <div className="flex w-full flex-wrap gap-2.5 sm:w-auto">
+      {can(role, 'visitor.register') && (
+        <>
+          <Link href="/register" className={buttonClass('primary', 'max-sm:w-full')}>
+            <NavGlyph icon="personAdd" size={18} />
+            {t('header.walkIn')}
+          </Link>
+          <Link href="/pre-registrations" className={buttonClass('soft', 'max-sm:flex-1 max-sm:px-2 max-sm:text-sm')}>
+            <NavGlyph icon="calendar" size={18} />
+            {t('header.preRegister')}
+          </Link>
+        </>
+      )}
       {can(role, 'visit.checkInOut') && (
         <Link href="/front-desk" className={buttonClass('soft', 'max-sm:flex-1 max-sm:px-2 max-sm:text-sm')}>
           <NavGlyph icon="screen" size={18} />
           {t('header.frontDesk')}
-        </Link>
-      )}
-      {can(role, 'visitor.register') && (
-        <Link href="/pre-registrations" className={buttonClass('primary', 'max-sm:flex-1 max-sm:px-2 max-sm:text-sm')}>
-          <NavGlyph icon="calendar" size={18} />
-          {t('header.preRegister')}
         </Link>
       )}
     </div>
@@ -204,7 +210,7 @@ export function Allowed({ needs, children }: { needs: Action; children: ReactNod
 
 /**
  * `needs`: the permission the page asks for, the same as its sidebar entry.
- * `quickActions`: buttons beside the title for pre-registering and the front desk.
+ * `quickActions`: buttons beside the title for walk-ins, pre-registering and the front desk.
  */
 export function Shell({ title, needs, quickActions = false, children }: { title: string; needs?: Action; quickActions?: boolean; children: ReactNode }) {
   return (

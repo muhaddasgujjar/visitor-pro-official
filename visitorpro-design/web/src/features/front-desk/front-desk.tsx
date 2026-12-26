@@ -339,6 +339,9 @@ function Desk() {
               <Switch on={hide} label={t('desk.hideSurnames')} onChange={setHide} />
               <span className="text-sm font-bold text-ink-soft">{t('desk.hideSurnames')}</span>
             </div>
+            <Link href="/register" className={buttonClass('ghost', 'px-3 text-sm')}>
+              {t('header.walkIn')}
+            </Link>
             <button
               type="button"
               onClick={() => void document.documentElement.requestFullscreen?.().catch(() => undefined)}

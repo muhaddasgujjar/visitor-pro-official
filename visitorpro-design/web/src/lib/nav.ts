@@ -2,7 +2,7 @@ import type { Action } from '@/lib/permissions';
 
 import type { TranslationKey } from '~/i18n';
 
-export type NavIcon = 'grid' | 'people' | 'calendar' | 'truck' | 'shield' | 'team' | 'chart' | 'log' | 'book' | 'gear' | 'screen';
+export type NavIcon = 'grid' | 'people' | 'calendar' | 'truck' | 'shield' | 'team' | 'chart' | 'log' | 'book' | 'gear' | 'screen' | 'personAdd';
 
 /** The sidebar. Each entry names the permission it needs (null: every console role). */
 /** The sidebar's groups, top to bottom. */
@@ -14,6 +14,7 @@ export type NavItem = { href: string; group: NavGroup; label: TranslationKey; ic
 export const NAV: readonly NavItem[] = [
   { href: '/', group: 'reception', label: 'nav.overview', icon: 'grid', needs: null },
   { href: '/visitors', group: 'reception', label: 'nav.visitors', icon: 'people', needs: null },
+  { href: '/register', group: 'reception', label: 'nav.walkIn', icon: 'personAdd', needs: 'visitor.register' },
   { href: '/pre-registrations', group: 'reception', label: 'nav.preRegistrations', icon: 'calendar', needs: 'visitor.register' },
   { href: '/front-desk', group: 'reception', label: 'nav.frontDesk', icon: 'screen', needs: 'visit.checkInOut' },
   { href: '/equipment', group: 'reception', label: 'nav.equipment', icon: 'truck', needs: null },
